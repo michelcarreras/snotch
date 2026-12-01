@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Snotch</string>
-    <string name="service_label">Snotch – blocage des applis</string>
-    <string name="service_description">Snotch repère quelle appli est au premier plan pour bloquer celles que tu as choisies. Il ne lit pas le contenu de l\'écran.</string>
 </resources>

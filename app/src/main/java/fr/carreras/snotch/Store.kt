@@ -73,6 +73,10 @@ class Store(context: Context) {
         get() = p.getLong("last_sync", 0)
         set(v) = p.edit().putLong("last_sync", v).apply()
 
+    var lastUpdateCheck: Long
+        get() = p.getLong("last_update_check", 0)
+        set(v) = p.edit().putLong("last_update_check", v).apply()
+
     val inGroup: Boolean get() = groupToken.isNotEmpty() && serverUrl.isNotEmpty()
 
     fun leaveGroup() = p.edit()

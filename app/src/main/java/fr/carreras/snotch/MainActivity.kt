@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.Gravity
 import android.widget.ImageView
@@ -15,6 +16,10 @@ import android.widget.TextView
 import org.json.JSONObject
 
 class MainActivity : Activity() {
+
+    companion object {
+        @Volatile var visible = false
+    }
 
     private lateinit var store: Store
 
@@ -30,7 +35,10 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        visible = true
+        BlockService.startIfReady(this)
         render()
+        if (System.currentTimeMillis() - store.lastUpdateCheck > 30 * 60_000) Updater.check(this, interactive = false)
         if (store.inGroup) Group.sync(this) { if (!isFinishing) render() }
     }
 
@@ -38,10 +46,8 @@ class MainActivity : Activity() {
         val col = page()
         col.title("Snotch")
 
-        val usageOk = Usage.hasPermission(this)
-        val serviceOk = BlockService.isEnabled(this)
-        if (!usageOk || !serviceOk) setup(col, usageOk, serviceOk)
-        if (!usageOk) return
+        setup(col)
+        if (!Usage.hasPermission(this)) return
 
         // --- temps restant ---
         val b = Rules.budget(this, store, fresh = true)
@@ -116,30 +122,61 @@ class MainActivity : Activity() {
         val top = usage.filterKeys { it !in skip }.entries.sortedByDescending { it.value }
         col.text(Store.duration(top.sumOf { it.value }), 28f, Ui.INK, Ui.DISPLAY, 6)
         top.take(6).forEach { (pkg, ms) -> appLine(col, pkg, Store.duration(ms)) }
+
+        // --- version ---
+        col.rule(30)
+        val info = col.text("Version ${Updater.installedVersion(this)}. Les mises à jour s'installent toutes seules.", 13f, Ui.MUTED, top = 14)
+        col.wideButton("Vérifier maintenant", top = 8) {
+            info.text = "Vérification…"
+            Updater.check(this, interactive = true) { msg -> info.text = msg }
+        }
     }
 
-    private fun setup(col: LinearLayout, usageOk: Boolean, serviceOk: Boolean) {
+    override fun onPause() {
+        visible = false
+        super.onPause()
+    }
+
+    private fun setup(col: LinearLayout) {
+        val usageOk = Usage.hasPermission(this)
+        val overlayOk = Settings.canDrawOverlays(this)
+        val installOk = Updater.canInstall(this)
+        val pm = getSystemService(POWER_SERVICE) as PowerManager
+        val batteryOk = pm.isIgnoringBatteryOptimizations(packageName)
+        if (usageOk && overlayOk && installOk && batteryOk) return
+
         col.label("À régler une fois", 22)
-        if (!usageOk) {
-            col.text("1. Accès aux données d'utilisation, pour mesurer ton temps par appli.", 15f, top = 8)
-            col.wideButton("Autoriser l'accès", primary = true, top = 8) {
-                startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-            }
-        }
-        if (!serviceOk) {
-            col.text("2. Service d'accessibilité Snotch, pour bloquer les applis. Il voit seulement quelle appli est ouverte.", 15f, top = 14)
-            col.wideButton("Activer le blocage", primary = usageOk, top = 8) {
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            }
-            if (Build.VERSION.SDK_INT >= 33) {
-                col.text("Si l'option est grisée : ouvre les infos de l'appli, menu ⋮, « Autoriser les paramètres restreints », puis reviens ici.", 14f, Ui.MUTED, top = 8)
-                col.wideButton("Infos de l'appli", top = 8) {
-                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        var first = true
+        fun step(text: String, button: String, intent: Intent) {
+            col.text(text, 15f, top = 12)
+            col.wideButton(button, primary = first, top = 8) {
+                runCatching { startActivity(intent) }.onFailure {
+                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri()))
                 }
             }
+            first = false
         }
+        if (!usageOk) step(
+            "Accès aux données d'utilisation : pour savoir quelle appli est ouverte et mesurer ton temps.",
+            "Autoriser l'accès", Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+        )
+        if (!overlayOk) step(
+            "Affichage par-dessus les autres applis : pour faire passer l'écran de blocage devant.",
+            "Autoriser l'affichage", Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkgUri())
+        )
+        if (!installOk) step(
+            "Installation d'applis : pour que Snotch se mette à jour tout seul.",
+            "Autoriser les mises à jour", Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, pkgUri())
+        )
+        if (!batteryOk) step(
+            "Batterie sans restriction : sinon le téléphone peut couper Snotch en arrière-plan.",
+            "Retirer la restriction",
+            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkgUri())
+        )
         col.rule(24)
     }
+
+    private fun pkgUri(): Uri = Uri.parse("package:$packageName")
 
     private fun appLine(col: LinearLayout, pkg: String, right: String) {
         val r = row()

@@ -16,14 +16,20 @@ Appli Android qui bloque les applis qui te font perdre du temps, seul ou à plus
 
 Chaque push sur `main` compile l'appli avec GitHub Actions et met à jour la release **latest**. Sur le téléphone : onglet *Releases* du dépôt, `snotch.apk`, puis autoriser l'installation depuis le navigateur.
 
-Au premier lancement, deux autorisations :
+Au premier lancement, l'appli liste ce qu'il faut autoriser :
 
-1. **Accès aux données d'utilisation**, pour mesurer le temps par appli.
-2. **Service d'accessibilité Snotch**, pour savoir quelle appli est ouverte et la bloquer. Il ne lit pas le contenu de l'écran.
+1. **Accès aux données d'utilisation**, pour savoir quelle appli est ouverte et mesurer le temps passé.
+2. **Affichage par-dessus les autres applis**, pour faire passer l'écran de blocage devant.
+3. **Installation d'applis**, pour les mises à jour automatiques.
+4. **Batterie sans restriction**, pour que le téléphone ne coupe pas Snotch (utile sur realme, OPPO, Xiaomi…).
 
-Depuis Android 13, une appli installée hors Play Store a son service d'accessibilité grisé au départ. Il faut aller dans *Paramètres > Applis > Snotch*, menu ⋮, *Autoriser les paramètres restreints*, puis revenir l'activer.
+Snotch n'utilise pas de service d'accessibilité : Play Protect bloque l'installation hors Play Store des applis qui en déclarent un.
 
-Sur les téléphones realme / OPPO (ColorOS), mieux vaut aussi mettre Snotch en « Aucune restriction » dans la gestion de batterie, sinon le système peut couper le service.
+Une notification discrète « Snotch surveille tes applis » reste affichée : Android l'exige pour qu'un service tourne en arrière-plan. On peut la masquer dans les réglages de notification de l'appli.
+
+## Mises à jour
+
+L'appli vérifie toutes les 6 heures (et à chaque ouverture, au plus toutes les 30 minutes) le fichier `version.txt` de la release **latest**. Si une version plus récente existe, elle la télécharge et l'installe. La première mise à jour demande une confirmation ; les suivantes passent sans rien demander sur Android 12 et plus. Le dépôt doit être public pour que le téléchargement fonctionne.
 
 ## Mode groupe : le serveur
 
@@ -49,7 +55,8 @@ L'APK est signé avec la clé `app/snotch.keystore` (mot de passe `snotch`), ver
 
 ## Organisation du code
 
-- `BlockService.kt` : service d'accessibilité, repère l'appli au premier plan et lance l'écran de blocage. Revérifie toutes les 20 s, synchronise le groupe toutes les 5 min.
+- `BlockService.kt` : service de premier plan. Écran allumé, il regarde chaque seconde l'appli au premier plan et lance l'écran de blocage ; écran éteint, il s'arrête. Synchronise le groupe toutes les 5 min.
+- `Updater.kt` : mise à jour automatique depuis la release GitHub.
 - `Rules.kt` : décide si une appli doit être bloquée (concentration, plage, temps épuisé, passe de 5 min).
 - `Usage.kt` : temps passé par appli depuis minuit, à partir des événements d'utilisation d'Android.
 - `Group.kt` : échanges avec le serveur et notifications.

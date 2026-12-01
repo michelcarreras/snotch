@@ -26,7 +26,10 @@ jobs:
         run: ./gradlew assembleRelease --stacktrace
 
       - name: Renommer
-        run: cp app/build/outputs/apk/release/app-release.apk snotch.apk
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk snotch.apk
+          # numéro de version lu par l'appli pour savoir s'il faut se mettre à jour
+          echo "${{ github.run_number }}" > version.txt
 
       - uses: actions/upload-artifact@v4
         with:
@@ -39,7 +42,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest snotch.apk \
+          gh release create latest snotch.apk version.txt \
             --title "Snotch build ${{ github.run_number }}" \
             --notes "APK compilé automatiquement depuis ${{ github.sha }}." \
             --latest
