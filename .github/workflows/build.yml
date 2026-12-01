@@ -19,8 +19,7 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: android-actions/setup-android@v3
-
+      # Le SDK Android est déjà présent sur les machines ubuntu de GitHub.
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Compiler l'APK
