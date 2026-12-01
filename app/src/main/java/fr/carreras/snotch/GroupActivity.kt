@@ -1,0 +1,186 @@
+package fr.carreras.snotch
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.os.Bundle
+import android.view.Gravity
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Créer, rejoindre et suivre un groupe. */
+class GroupActivity : Activity() {
+
+    private lateinit var store: Store
+    private var busy = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        store = Store(this)
+        render()
+        if (store.inGroup) refresh()
+    }
+
+    private fun render() {
+        if (store.inGroup) renderGroup() else renderJoin()
+    }
+
+    // ---------- pas encore de groupe ----------
+
+    private fun renderJoin() {
+        val col = page()
+        col.title("Groupe")
+        col.text("Un temps d'écran commun pour tout le groupe. Quand quelqu'un force un blocage, les autres reçoivent une notification.", 15f, Ui.MUTED, top = 6)
+
+        col.label("Serveur")
+        val server = col.field("https://exemple.fr/snotch/api.php", store.serverUrl)
+        col.text("L'adresse du fichier api.php installé sur ton hébergement (voir le dossier server du dépôt).", 13f, Ui.MUTED, top = 6)
+        col.label("Ton prénom")
+        val name = col.field("Prénom", store.myName)
+
+        col.label("Créer un groupe")
+        val gName = col.field("Nom du groupe")
+        val gLimit = col.field("Temps commun par jour, en minutes", "120", numeric = true)
+        col.wideButton("Créer", primary = true) {
+            if (!saveIdentity(server.text.toString(), name.text.toString())) return@wideButton
+            val limit = gLimit.text.toString().toIntOrNull() ?: 120
+            val body = JSONObject().put("action", "create").put("name", store.myName)
+                .put("group_name", gName.text.toString().ifBlank { "Mon groupe" })
+                .put("limit_min", limit)
+            joinWith(body)
+        }
+
+        col.label("Rejoindre un groupe")
+        val code = col.field("Code à 6 caractères")
+        col.wideButton("Rejoindre") {
+            if (!saveIdentity(server.text.toString(), name.text.toString())) return@wideButton
+            val c = code.text.toString().trim().uppercase()
+            if (c.length < 4) { toast("Entre le code donné par un membre du groupe."); return@wideButton }
+            joinWith(JSONObject().put("action", "join").put("name", store.myName).put("code", c))
+        }
+    }
+
+    private fun saveIdentity(server: String, name: String): Boolean {
+        if (!server.trim().startsWith("http")) { toast("Indique l'adresse du serveur."); return false }
+        if (name.isBlank()) { toast("Indique ton prénom."); return false }
+        store.serverUrl = server
+        store.myName = name
+        return true
+    }
+
+    private fun joinWith(body: JSONObject) {
+        if (busy) return
+        busy = true
+        Group.async(store.serverUrl, body) { r, err ->
+            busy = false
+            if (r == null) { toast("Échec : $err"); return@async }
+            store.groupToken = r.getString("token")
+            store.lastSeenEvent = 0
+            refresh()
+        }
+    }
+
+    // ---------- dans un groupe ----------
+
+    private fun refresh() {
+        Group.sync(this) { if (!isFinishing) render() }
+    }
+
+    private fun renderGroup() {
+        val col = page()
+        val st = runCatching { JSONObject(store.groupStatus) }.getOrNull()
+        val g = st?.optJSONObject("group")
+        col.title(g?.optString("name") ?: "Groupe")
+        if (st == null || g == null) {
+            col.text("Connexion au serveur…", 15f, Ui.MUTED, top = 8)
+            col.wideButton("Réessayer") { refresh() }
+            leaveButton(col)
+            return
+        }
+        val code = g.optString("code")
+        col.text("Code : $code", 16f, Ui.MUTED, Ui.BODY_BOLD, 4).apply { letterSpacing = 0.05f }
+
+        val limit = g.optInt("limit_min")
+        val members = st.optJSONArray("members")
+        var total = 0
+        if (members != null) for (i in 0 until members.length()) total += members.getJSONObject(i).optInt("minutes")
+        col.label("Temps restant pour le groupe", 22)
+        val left = (limit - total).coerceAtLeast(0)
+        col.text(Store.duration(left * 60_000L), 48f, if (left == 0) Ui.ACCENT else Ui.INK, Ui.DISPLAY, 2)
+        col.bar(if (limit == 0) 1f else total.toFloat() / limit, 6)
+        col.text("$total min utilisées sur $limit.", 15f, Ui.MUTED, top = 8)
+
+        col.label("Membres")
+        if (members != null) {
+            val me = st.optString("me")
+            val sorted = (0 until members.length()).map { members.getJSONObject(it) }
+                .sortedByDescending { it.optInt("minutes") }
+            for (m in sorted) {
+                val r = row().apply { setPadding(0, dp(10), 0, 0) }
+                val n = TextView(this).apply {
+                    text = m.optString("name") + if (m.optString("id") == me) " (toi)" else ""
+                    textSize = 16f; setTextColor(Ui.INK)
+                }
+                r.addView(n, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                val t = TextView(this).apply {
+                    text = "${m.optInt("minutes")} min"; textSize = 16f; setTextColor(Ui.MUTED)
+                    gravity = Gravity.END; fontFeatureSettings = "tnum"
+                }
+                r.addView(t)
+                col.addView(r)
+            }
+        }
+
+        col.label("Activité")
+        val events = st.optJSONArray("events")
+        if (events == null || events.length() == 0) {
+            col.text("Rien à signaler. Personne n'a craqué.", 15f, Ui.MUTED, top = 8)
+        } else {
+            val fmt = SimpleDateFormat("EEE HH:mm", Locale.FRANCE)
+            for (i in 0 until events.length()) {
+                val e = events.getJSONObject(i)
+                val at = fmt.format(Date(e.optLong("at") * 1000))
+                col.text("${e.optString("name")} ${e.optString("text")}", 15f, top = 8)
+                col.text(at, 13f, Ui.MUTED)
+            }
+        }
+
+        col.rule(26)
+        col.buttonRow(
+            "Inviter" to { share(code) },
+            "Actualiser" to { refresh() },
+            top = 16
+        )
+        leaveButton(col)
+    }
+
+    private fun leaveButton(col: LinearLayout) {
+        col.wideButton("Quitter le groupe", top = 10) {
+            AlertDialog.Builder(this)
+                .setMessage("Quitter ce groupe ? Tu reviendras à ta limite perso.")
+                .setPositiveButton("Quitter") { _, _ ->
+                    val token = store.groupToken
+                    Group.async(store.serverUrl, JSONObject().put("action", "leave").put("token", token)) { _, _ -> }
+                    store.leaveGroup()
+                    render()
+                }
+                .setNegativeButton("Annuler", null)
+                .show()
+        }
+    }
+
+    private fun share(code: String) {
+        val text = "Rejoins mon groupe sur Snotch. Serveur : ${store.serverUrl}  Code : $code"
+        startActivity(Intent.createChooser(
+            Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text),
+            "Inviter"
+        ))
+    }
+
+    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+}

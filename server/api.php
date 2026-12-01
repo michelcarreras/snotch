@@ -1,0 +1,157 @@
+<?php
+/*
+ * Snotch – serveur du mode groupe.
+ * Un seul fichier, PHP 7.4+ avec PDO (SQLite ou MySQL). Fonctionne sur un hébergement OVH Perso.
+ * Toutes les requêtes : POST, corps JSON, champ "action".
+ */
+
+header('Content-Type: application/json; charset=utf-8');
+
+function out($data, int $code = 200): void {
+    http_response_code($code);
+    echo json_encode($data, JSON_UNESCAPED_UNICODE);
+    exit;
+}
+function fail(string $msg, int $code = 400): void { out(['error' => $msg], $code); }
+
+function rid(int $len): string {
+    $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sans 0/O ni 1/I
+    $s = '';
+    for ($i = 0; $i < $len; $i++) $s .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+    return $s;
+}
+function clean(string $s, int $max): string {
+    $s = trim(preg_replace('/\s+/u', ' ', strip_tags($s)));
+    return mb_substr($s, 0, $max);
+}
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    out(['ok' => true, 'app' => 'snotch']);
+}
+
+$configFile = __DIR__ . '/config.php';
+$config = file_exists($configFile) ? require $configFile : [];
+$dsn = $config['dsn'] ?? ('sqlite:' . __DIR__ . '/data/snotch.sqlite');
+
+try {
+    if (strpos($dsn, 'sqlite:') === 0) {
+        $dir = dirname(substr($dsn, 7));
+        if (!is_dir($dir)) mkdir($dir, 0755, true);
+    }
+    $db = new PDO($dsn, $config['user'] ?? null, $config['pass'] ?? null, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+    ]);
+} catch (Exception $e) {
+    fail('Base de données indisponible', 500);
+}
+
+// Schéma portable SQLite / MySQL : pas d'auto-incrément, clés générées en PHP.
+$db->exec('CREATE TABLE IF NOT EXISTS sn_groups (
+    code VARCHAR(8) PRIMARY KEY, name VARCHAR(60) NOT NULL, limit_min INT NOT NULL, created_at INT NOT NULL)');
+$db->exec('CREATE TABLE IF NOT EXISTS sn_members (
+    token VARCHAR(40) PRIMARY KEY, id VARCHAR(12) NOT NULL, group_code VARCHAR(8) NOT NULL,
+    name VARCHAR(40) NOT NULL, joined_at INT NOT NULL)');
+$db->exec('CREATE TABLE IF NOT EXISTS sn_usage (
+    member_id VARCHAR(12) NOT NULL, day VARCHAR(10) NOT NULL, minutes INT NOT NULL, updated_at INT NOT NULL,
+    PRIMARY KEY (member_id, day))');
+$db->exec('CREATE TABLE IF NOT EXISTS sn_events (
+    id VARCHAR(12) PRIMARY KEY, group_code VARCHAR(8) NOT NULL, member_id VARCHAR(12) NOT NULL,
+    name VARCHAR(40) NOT NULL, text VARCHAR(160) NOT NULL, created_at INT NOT NULL)');
+
+$in = json_decode(file_get_contents('php://input'), true);
+if (!is_array($in)) fail('JSON attendu');
+$action = $in['action'] ?? '';
+
+function member(PDO $db, array $in): array {
+    $st = $db->prepare('SELECT * FROM sn_members WHERE token = ?');
+    $st->execute([(string)($in['token'] ?? '')]);
+    $m = $st->fetch();
+    if (!$m) fail('Tu ne fais plus partie de ce groupe', 403);
+    return $m;
+}
+
+function addMember(PDO $db, string $code, string $name): array {
+    $m = ['token' => bin2hex(random_bytes(16)), 'id' => rid(10), 'group_code' => $code, 'name' => $name, 'joined_at' => time()];
+    $db->prepare('INSERT INTO sn_members (token, id, group_code, name, joined_at) VALUES (?, ?, ?, ?, ?)')
+       ->execute(array_values($m));
+    event($db, $m, 'a rejoint le groupe');
+    return $m;
+}
+
+function event(PDO $db, array $m, string $text): void {
+    $db->prepare('INSERT INTO sn_events (id, group_code, member_id, name, text, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+       ->execute([rid(12), $m['group_code'], $m['id'], $m['name'], $text, time()]);
+}
+
+function status(PDO $db, array $m, string $day): array {
+    $g = $db->prepare('SELECT code, name, limit_min FROM sn_groups WHERE code = ?');
+    $g->execute([$m['group_code']]);
+    $group = $g->fetch();
+    if (!$group) fail('Groupe introuvable', 404);
+    $group['limit_min'] = (int)$group['limit_min'];
+
+    $st = $db->prepare('SELECT m.id, m.name, COALESCE(u.minutes, 0) AS minutes
+        FROM sn_members m LEFT JOIN sn_usage u ON u.member_id = m.id AND u.day = ?
+        WHERE m.group_code = ? ORDER BY m.joined_at');
+    $st->execute([$day, $m['group_code']]);
+    $members = array_map(function ($r) { $r['minutes'] = (int)$r['minutes']; return $r; }, $st->fetchAll());
+
+    $ev = $db->prepare('SELECT member_id AS member, name, text, created_at AS at FROM sn_events
+        WHERE group_code = ? ORDER BY created_at DESC LIMIT 20');
+    $ev->execute([$m['group_code']]);
+    $events = array_map(function ($r) { $r['at'] = (int)$r['at']; return $r; }, $ev->fetchAll());
+
+    return ['me' => $m['id'], 'group' => $group, 'members' => $members, 'events' => $events];
+}
+
+$day = preg_match('/^\d{4}-\d{2}-\d{2}$/', $in['day'] ?? '') ? $in['day'] : date('Y-m-d');
+
+switch ($action) {
+    case 'create':
+        $name = clean((string)($in['name'] ?? ''), 40);
+        if ($name === '') fail('Prénom manquant');
+        $code = rid(6);
+        $limit = max(0, min(24 * 60, (int)($in['limit_min'] ?? 120)));
+        $db->prepare('INSERT INTO sn_groups (code, name, limit_min, created_at) VALUES (?, ?, ?, ?)')
+           ->execute([$code, clean((string)($in['group_name'] ?? 'Mon groupe'), 60) ?: 'Mon groupe', $limit, time()]);
+        $m = addMember($db, $code, $name);
+        out(status($db, $m, $day) + ['token' => $m['token']]);
+
+    case 'join':
+        $name = clean((string)($in['name'] ?? ''), 40);
+        if ($name === '') fail('Prénom manquant');
+        $code = strtoupper(clean((string)($in['code'] ?? ''), 8));
+        $g = $db->prepare('SELECT code FROM sn_groups WHERE code = ?');
+        $g->execute([$code]);
+        if (!$g->fetch()) fail('Aucun groupe avec ce code', 404);
+        $m = addMember($db, $code, $name);
+        out(status($db, $m, $day) + ['token' => $m['token']]);
+
+    case 'report':
+        $m = member($db, $in);
+        $minutes = max(0, min(24 * 60, (int)($in['minutes'] ?? 0)));
+        $db->prepare('DELETE FROM sn_usage WHERE member_id = ? AND day = ?')->execute([$m['id'], $day]);
+        $db->prepare('INSERT INTO sn_usage (member_id, day, minutes, updated_at) VALUES (?, ?, ?, ?)')
+           ->execute([$m['id'], $day, $minutes, time()]);
+        out(status($db, $m, $day));
+
+    case 'status':
+        out(status($db, member($db, $in), $day));
+
+    case 'snitch':
+        $m = member($db, $in);
+        $app = clean((string)($in['app'] ?? 'une appli'), 60);
+        event($db, $m, "a craqué sur $app");
+        out(['ok' => true]);
+
+    case 'leave':
+        $m = member($db, $in);
+        event($db, $m, 'a quitté le groupe');
+        $db->prepare('DELETE FROM sn_members WHERE token = ?')->execute([$m['token']]);
+        $db->prepare('DELETE FROM sn_usage WHERE member_id = ?')->execute([$m['id']]);
+        out(['ok' => true]);
+
+    default:
+        fail('Action inconnue');
+}

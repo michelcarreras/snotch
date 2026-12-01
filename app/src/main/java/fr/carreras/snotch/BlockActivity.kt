@@ -1,0 +1,116 @@
+package fr.carreras.snotch
+
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Color
+import android.os.Bundle
+import android.os.CountDownTimer
+import android.view.Gravity
+import android.widget.ImageView
+import android.widget.LinearLayout
+
+/** L'écran qui passe devant une appli bloquée. */
+class BlockActivity : Activity() {
+
+    private lateinit var store: Store
+    private var timer: CountDownTimer? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        store = Store(this)
+        render(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        render(intent)
+    }
+
+    private fun render(i: Intent) {
+        timer?.cancel()
+        val pkg = i.getStringExtra(EXTRA_PKG) ?: run { finish(); return }
+        val reason = i.getStringExtra(EXTRA_REASON) ?: ""
+        val label = Apps.label(this, pkg)
+
+        val col = column().apply {
+            setBackgroundColor(Ui.INK)
+            fitsSystemWindows = true
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(28), dp(24), dp(28), dp(32))
+        }
+        val icon = ImageView(this).apply {
+            setImageDrawable(Apps.icon(this@BlockActivity, pkg))
+            alpha = 0.5f
+        }
+        col.addView(icon, LinearLayout.LayoutParams(dp(56), dp(56)))
+        col.text("Refusé.", 52f, Ui.ACCENT, Ui.DISPLAY, 18)
+        col.text("$label est bloquée par Snotch.", 20f, Color.WHITE, Ui.BODY_BOLD, 8)
+        col.text(reason, 16f, Color.parseColor("#B8B3A7"), top = 10)
+
+        val b = Rules.budget(this, store)
+        if (b.group || b.limitMs > 0) {
+            col.text("Aujourd'hui : ${Store.duration(b.usedMs)} sur ${Store.duration(b.limitMs)}.", 14f, Color.parseColor("#8A857A"), top = 6)
+        }
+
+        val close = col.wideButton("Fermer", primary = true, top = 40) { goHome() }
+        close.minHeight = dp(54)
+
+        val force = col.wideButton("Ouvrir quand même", top = 10) {}
+        whiteOutline(force)
+        force.setOnClickListener {
+            force.isEnabled = false
+            val warn = if (store.inGroup) " Ton groupe sera prévenu." else ""
+            timer = object : CountDownTimer(WAIT_MS, 1000) {
+                override fun onTick(left: Long) {
+                    force.text = "Patiente ${(left + 999) / 1000} s…$warn"
+                }
+                override fun onFinish() {
+                    force.isEnabled = true
+                    force.text = "Ouvrir $label pour 5 minutes"
+                    force.setOnClickListener { openAnyway(pkg, label) }
+                }
+            }.start()
+        }
+        setContentView(col)
+    }
+
+    private fun whiteOutline(b: android.widget.Button) {
+        b.background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = dp(3).toFloat()
+            setColor(Color.TRANSPARENT)
+            setStroke(dp(1), Color.parseColor("#6B675E"))
+        }
+        b.setTextColor(Color.parseColor("#D8D3C7"))
+    }
+
+    private fun openAnyway(pkg: String, label: String) {
+        store.setPass(pkg, System.currentTimeMillis() + PASS_MS)
+        store.cravedToday = store.cravedToday + 1
+        Group.snitch(this, label)
+        val launch = packageManager.getLaunchIntentForPackage(pkg)
+        if (launch != null) startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        finish()
+    }
+
+    private fun goHome() {
+        startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        finish()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() = goHome()
+
+    override fun onDestroy() {
+        timer?.cancel()
+        super.onDestroy()
+    }
+
+    companion object {
+        const val EXTRA_PKG = "pkg"
+        const val EXTRA_REASON = "reason"
+        private const val WAIT_MS = 15_000L
+        private const val PASS_MS = 5 * 60_000L
+    }
+}

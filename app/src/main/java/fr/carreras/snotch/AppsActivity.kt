@@ -1,0 +1,120 @@
+package fr.carreras.snotch
+
+import android.app.Activity
+import android.graphics.Color
+import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.View
+import android.view.ViewGroup
+import android.widget.BaseAdapter
+import android.widget.CheckBox
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.TextView
+
+/** Choix des applis à bloquer. */
+class AppsActivity : Activity() {
+
+    private lateinit var store: Store
+    private var all: List<Apps.Info> = emptyList()
+    private var shown: List<Apps.Info> = emptyList()
+    private val selected = HashSet<String>()
+    private lateinit var adapter: Adapter
+    private lateinit var count: TextView
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        store = Store(this)
+        selected += store.blocked
+
+        val root = column().apply {
+            setBackgroundColor(Ui.PAPER)
+            fitsSystemWindows = true
+            setPadding(dp(22), dp(18), dp(22), dp(16))
+        }
+        root.title("Applis à bloquer")
+        count = root.text("", 15f, Ui.MUTED, top = 4)
+        val search = root.field("Rechercher", top = 14)
+
+        val list = ListView(this).apply {
+            divider = null
+            dividerHeight = 0
+            setBackgroundColor(Color.TRANSPARENT)
+            cacheColorHint = Color.TRANSPARENT
+        }
+        adapter = Adapter()
+        list.adapter = adapter
+        root.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+            .apply { topMargin = dp(8) })
+        root.wideButton("Enregistrer", primary = true) {
+            store.blocked = selected.toSet()
+            finish()
+        }
+        setContentView(root)
+
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) = filter(s?.toString() ?: "")
+        })
+
+        updateCount()
+        Thread {
+            val apps = Apps.launchable(this)
+            runOnUiThread {
+                // les réseaux sociaux connus en premier, le reste par ordre alphabétique
+                all = apps.sortedBy { if (it.pkg in Apps.SUGGESTED || it.pkg in selected) 0 else 1 }
+                filter(search.text.toString())
+            }
+        }.start()
+    }
+
+    private fun filter(q: String) {
+        val needle = q.trim().lowercase()
+        shown = if (needle.isEmpty()) all else all.filter { it.label.lowercase().contains(needle) }
+        adapter.notifyDataSetChanged()
+    }
+
+    private fun updateCount() {
+        val n = selected.size
+        count.text = if (n == 0) "Aucune appli sélectionnée" else "$n appli${if (n > 1) "s" else ""} sélectionnée${if (n > 1) "s" else ""}"
+    }
+
+    private inner class Adapter : BaseAdapter() {
+        override fun getCount() = shown.size
+        override fun getItem(position: Int) = shown[position]
+        override fun getItemId(position: Int) = position.toLong()
+
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+            val holder = (convertView?.tag as? Holder) ?: Holder()
+            val app = shown[position]
+            holder.icon.setImageDrawable(Apps.icon(this@AppsActivity, app.pkg))
+            holder.name.text = app.label
+            holder.box.setOnCheckedChangeListener(null)
+            holder.box.isChecked = app.pkg in selected
+            holder.box.setOnCheckedChangeListener { _, checked ->
+                if (checked) selected += app.pkg else selected -= app.pkg
+                updateCount()
+            }
+            holder.row.setOnClickListener { holder.box.toggle() }
+            return holder.row
+        }
+    }
+
+    private inner class Holder {
+        val row: LinearLayout = row().apply { setPadding(0, dp(8), 0, dp(8)) }
+        val icon = ImageView(this@AppsActivity)
+        val name = TextView(this@AppsActivity).apply { textSize = 16f; setTextColor(Ui.INK); isSingleLine = true }
+        val box = CheckBox(this@AppsActivity)
+
+        init {
+            row.addView(icon, LinearLayout.LayoutParams(dp(36), dp(36)))
+            row.addView(name, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                .apply { leftMargin = dp(14) })
+            row.addView(box)
+            row.tag = this
+        }
+    }
+}
