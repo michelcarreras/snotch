@@ -25,10 +25,6 @@ function clean(string $s, int $max): string {
     return mb_substr($s, 0, $max);
 }
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    out(['ok' => true, 'app' => 'snotch']);
-}
-
 $configFile = __DIR__ . '/config.php';
 $config = file_exists($configFile) ? require $configFile : [];
 $dsn = $config['dsn'] ?? ('sqlite:' . __DIR__ . '/data/snotch.sqlite');
@@ -58,6 +54,12 @@ $db->exec('CREATE TABLE IF NOT EXISTS sn_usage (
 $db->exec('CREATE TABLE IF NOT EXISTS sn_events (
     id VARCHAR(12) PRIMARY KEY, group_code VARCHAR(8) NOT NULL, member_id VARCHAR(12) NOT NULL,
     name VARCHAR(40) NOT NULL, text VARCHAR(160) NOT NULL, created_at INT NOT NULL)');
+
+// Ouvert dans un navigateur : simple test que PHP et la base fonctionnent.
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    $n = (int)$db->query('SELECT COUNT(*) FROM sn_groups')->fetchColumn();
+    out(['ok' => true, 'app' => 'snotch', 'base' => strtok($dsn, ':'), 'groupes' => $n]);
+}
 
 $in = json_decode(file_get_contents('php://input'), true);
 if (!is_array($in)) fail('JSON attendu');
