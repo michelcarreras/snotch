@@ -16,7 +16,7 @@ Appli Android qui bloque les applis qui te font perdre du temps, seul ou à plus
 
 Deux variantes, construites à partir du même code :
 
-- **F-Droid** (une fois l'appli acceptée) : installée et mise à jour par F-Droid, signée avec la clé de F-Droid.
+- **Play Store** (une fois l'appli publiée) : installée et mise à jour par le Play Store, signée par Google.
 - **GitHub** : chaque push sur `main` compile l'appli avec GitHub Actions et met à jour la release **latest**. Sur le téléphone : onglet *Releases* du dépôt, `tp-tempus-fugit.apk`, puis autoriser l'installation depuis le navigateur. Cette variante se met à jour toute seule.
 
 Les deux variantes ne sont pas signées avec la même clé : pour passer de l'une à l'autre, il faut désinstaller TP Tempus Fugit d'abord (les réglages sont perdus).
@@ -26,7 +26,7 @@ Au premier lancement, l'appli liste ce qu'il faut autoriser :
 1. **Accès aux données d'utilisation**, pour savoir quelle appli est ouverte et mesurer le temps passé.
 2. **Affichage par-dessus les autres applis**, pour faire passer l'écran de blocage devant.
 3. **Installation d'applis**, pour les mises à jour automatiques (variante GitHub seulement).
-4. **Batterie sans restriction**, pour que le téléphone ne coupe pas TP Tempus Fugit (utile sur realme, OPPO, Xiaomi…).
+4. **Batterie sans restriction**, pour que le téléphone ne coupe pas TP Tempus Fugit (utile sur realme, OPPO, Xiaomi…). La variante Play Store ouvre la liste des optimisations de batterie, où il faut chercher l'appli : Google limite la demande directe.
 
 TP Tempus Fugit n'utilise pas de service d'accessibilité : Play Protect bloque l'installation hors Play Store des applis qui en déclarent un.
 
@@ -36,28 +36,24 @@ Une notification discrète « TP Tempus Fugit surveille tes applis » reste affi
 
 La variante GitHub vérifie toutes les 6 heures (et à chaque ouverture, au plus toutes les 30 minutes) le fichier `version.txt` de la release **latest**, qui contient le `versionCode` de `app/build.gradle.kts`. Si ce numéro est plus grand que celui de l'appli installée, elle télécharge l'APK et l'installe. La première mise à jour demande une confirmation ; les suivantes passent sans rien demander sur Android 12 et plus. Le dépôt doit être public pour que le téléchargement fonctionne.
 
-La variante F-Droid ne contient pas ce code : ni téléchargement d'APK, ni permission d'installer des applis.
+La variante Play Store ne contient pas ce code : ni téléchargement d'APK, ni permission d'installer des applis. Google l'interdit.
 
 ## Publier une nouvelle version
 
-1. Dans `app/build.gradle.kts`, augmenter `versionCode` de 1 et changer `versionName` (par exemple `6` et `1.2.0`). Garder des valeurs écrites en clair : F-Droid les lit telles quelles.
+1. Dans `app/build.gradle.kts`, augmenter `versionCode` de 1 et changer `versionName` (par exemple `6` et `1.2.0`).
 2. Ajouter les notes de version dans `fastlane/metadata/android/fr-FR/changelogs/6.txt` (et `en-US`).
 3. Pousser sur `main` : la release GitHub est mise à jour et les téléphones en variante GitHub se mettent à jour.
-4. Créer le tag correspondant : `git tag v1.2.0 && git push origin v1.2.0`. F-Droid repère le nouveau tag, compile la variante `fdroid` et la publie, en général sous quelques jours.
+4. Dans l'onglet *Actions* du dépôt, ouvrir le dernier build de `main` et télécharger `tp-tempus-fugit-play-aab`. Dans la Play Console, créer une nouvelle version sur la piste voulue et y déposer le fichier `.aab`.
 
-Un push sans changement de `versionCode` reconstruit l'APK mais ne déclenche aucune mise à jour.
+Un push sans changement de `versionCode` reconstruit l'appli mais ne déclenche aucune mise à jour, et le Play Store refuse un `versionCode` déjà envoyé.
 
-## F-Droid
+## Play Store
 
-Tout ce dont F-Droid a besoin est dans le dépôt :
-
-- la variante `fdroid` (`./gradlew assembleFdroidRelease`), sans auto-mise à jour ;
-- les textes et l'icône de la fiche dans `fastlane/metadata/android/` ;
-- la fiche de build à soumettre, `fdroid/fr.carreras.tempusfugit.yml`.
-
-Pour la première soumission : créer un compte sur gitlab.com, forker https://gitlab.com/fdroid/fdroiddata, copier `fdroid/fr.carreras.tempusfugit.yml` dans `metadata/` du fork, puis ouvrir une merge request avec le modèle « App inclusion ». Le tag `v1.1.0` doit exister sur GitHub avant. Ensuite, les nouvelles versions sont détectées seules à partir des tags `vX.Y.Z`.
-
-Des captures d'écran peuvent être ajoutées dans `fastlane/metadata/android/fr-FR/images/phoneScreenshots/` (fichiers `1.png`, `2.png`…).
+- Variante `play` : `./gradlew bundlePlayRelease` produit l'AAB à envoyer.
+- L'AAB est signé avec la clé d'upload, jamais versionnée. GitHub Actions la lit dans deux secrets du dépôt (*Settings → Secrets and variables → Actions*) : `UPLOAD_KEYSTORE_BASE64` (le fichier `.jks` encodé en base64) et `UPLOAD_KEYSTORE_PASSWORD`. Google re-signe ensuite l'appli avec sa propre clé (Play App Signing).
+- Textes, icône 512 px et bannière 1024 × 500 de la fiche : `fastlane/metadata/android/`.
+- Politique de confidentialité : `PRIVACY.md`, à donner sous la forme https://github.com/michelcarreras/tp-tempus-fugit/blob/main/PRIVACY.md.
+- Captures d'écran à ajouter dans `fastlane/metadata/android/fr-FR/images/phoneScreenshots/` (au moins deux).
 
 ## Mode groupe : le serveur
 
@@ -77,15 +73,15 @@ Android Studio, ou en ligne de commande avec le SDK Android installé :
 
 ```
 ./gradlew assembleGithubRelease   # APK signé, avec auto-mise à jour
-./gradlew assembleFdroidRelease   # APK non signé, tel que F-Droid le construit
+./gradlew bundlePlayRelease       # AAB pour le Play Store
 ```
 
-La variante GitHub est signée avec la clé `app/tempusfugit.keystore` (mot de passe `snotch`), versionnée exprès pour que chaque nouvelle version s'installe par-dessus la précédente. C'est une clé de dépannage, pas une clé de publication sur le Play Store. F-Droid supprime ce fichier avant de compiler.
+La variante GitHub est signée avec la clé `app/tempusfugit.keystore` (mot de passe `snotch`), versionnée exprès pour que chaque nouvelle version s'installe par-dessus la précédente. C'est une clé de dépannage, pas une clé de publication sur le Play Store. Elle ne sert pas pour le Play Store.
 
 ## Organisation du code
 
 - `BlockService.kt` : service de premier plan. Écran allumé, il regarde chaque seconde l'appli au premier plan et lance l'écran de blocage ; écran éteint, il s'arrête. Synchronise le groupe toutes les 5 min.
-- `Updater.kt` : mise à jour automatique depuis la release GitHub (`app/src/github/`). La variante F-Droid a sa propre version vide (`app/src/fdroid/`).
+- `Updater.kt` : mise à jour automatique depuis la release GitHub (`app/src/github/`). La variante Play Store a sa propre version vide (`app/src/play/`).
 - `Rules.kt` : décide si une appli doit être bloquée (concentration, plage, temps épuisé, passe de 5 min).
 - `Usage.kt` : temps passé par appli depuis minuit, à partir des événements d'utilisation d'Android.
 - `Group.kt` : échanges avec le serveur et notifications.

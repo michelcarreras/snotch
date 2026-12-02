@@ -171,7 +171,8 @@ class MainActivity : Activity() {
         if (!batteryOk) step(
             "Batterie sans restriction : sinon le téléphone peut couper TP Tempus Fugit en arrière-plan.",
             "Retirer la restriction",
-            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkgUri())
+            if (Updater.DIRECT_BATTERY_REQUEST) Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkgUri())
+            else Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
         )
         col.rule(24)
     }

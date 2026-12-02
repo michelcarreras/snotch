@@ -23,13 +23,29 @@ jobs:
       # Le SDK Android est déjà présent sur les machines ubuntu de GitHub.
       - uses: gradle/actions/setup-gradle@v4
 
-      # Les deux variantes : github (release ci-dessous) et fdroid (vérifie que F-Droid pourra compiler).
-      - name: Compiler les APK
-        run: ./gradlew assembleGithubRelease assembleFdroidRelease --stacktrace
+      # Clé d'upload Play Store, si les secrets sont définis (sinon l'AAB sort non signé).
+      - name: Clé d'upload
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$UPLOAD_KEYSTORE_BASE64" ]; then
+            echo "$UPLOAD_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            echo "UPLOAD_KEYSTORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+            echo "UPLOAD_KEYSTORE_PASSWORD=$UPLOAD_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "AAB signé avec la clé d'upload."
+          else
+            echo "Pas de secret UPLOAD_KEYSTORE_BASE64 : AAB non signé."
+          fi
+
+      # APK GitHub (release ci-dessous) et AAB pour le Play Store.
+      - name: Compiler
+        run: ./gradlew assembleGithubRelease bundlePlayRelease --stacktrace
 
       - name: Renommer
         run: |
           cp app/build/outputs/apk/github/release/app-github-release.apk tp-tempus-fugit.apk
+          cp app/build/outputs/bundle/playRelease/app-play-release.aab tp-tempus-fugit-play.aab
           # numéro de version lu par l'appli pour savoir s'il faut se mettre à jour
           grep -oP '^\s*versionCode = \K\d+' app/build.gradle.kts > version.txt
           echo "versionCode $(cat version.txt)"
@@ -37,9 +53,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: tp-tempus-fugit-apk
-          path: |
-            tp-tempus-fugit.apk
-            app/build/outputs/apk/fdroid/release/*.apk
+          path: tp-tempus-fugit.apk
+
+      # À télécharger depuis l'onglet Actions, puis à envoyer dans la Play Console.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tp-tempus-fugit-play-aab
+          path: tp-tempus-fugit-play.aab
 
       # Une seule release "latest" toujours à jour : lien de téléchargement fixe depuis le téléphone.
       - name: Publier la release

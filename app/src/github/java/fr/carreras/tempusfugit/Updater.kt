@@ -32,6 +32,9 @@ object Updater {
     /** Variante GitHub : l'appli se met à jour elle-même. */
     const val ENABLED = true
 
+    /** Hors Play Store, on peut demander directement l'exemption d'optimisation de batterie. */
+    const val DIRECT_BATTERY_REQUEST = true
+
     fun installedVersion(ctx: Context): Long =
         ctx.packageManager.getPackageInfo(ctx.packageName, 0).longVersionCode
 
