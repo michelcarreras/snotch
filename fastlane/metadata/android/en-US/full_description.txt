@@ -1,0 +1,16 @@
+The app interface is in French only.
+
+Snotch blocks the apps you pick (Instagram, TikTok, YouTube…) whenever one of your rules applies: a "Refusé." screen covers the app.
+
+Rules:
+• a daily time allowance shared by all blocked apps (set it to 0 to keep them closed all day);
+• a blocked time range, for example 22:00 to 07:00, on the days you choose;
+• a focus session of 25 min, 1 h or 2 h.
+
+You can still open a blocked app: wait 15 seconds, then get 5 minutes of access. Today's "gave in" counter goes up.
+
+The home screen shows today's screen time, in total and per app.
+
+Group mode: a shared time allowance, the list of members with their screen time for the day, and a notification when someone gives in. Groups go through a small free PHP server, included in the repository, that you host yourself (shared hosting is enough). Without a server, everything else works offline.
+
+Permissions to grant on first launch: usage access (to know which app is open), display over other apps (for the block screen), and unrestricted battery so the phone does not kill Snotch. No accessibility service, no ads, no trackers.

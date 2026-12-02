@@ -125,8 +125,8 @@ class MainActivity : Activity() {
 
         // --- version ---
         col.rule(30)
-        val info = col.text("Version ${Updater.installedVersion(this)}. Les mises à jour s'installent toutes seules.", 13f, Ui.MUTED, top = 14)
-        col.wideButton("Vérifier maintenant", top = 8) {
+        val info = col.text(Updater.summary(this), 13f, Ui.MUTED, top = 14)
+        if (Updater.ENABLED) col.wideButton("Vérifier maintenant", top = 8) {
             info.text = "Vérification…"
             Updater.check(this, interactive = true) { msg -> info.text = msg }
         }

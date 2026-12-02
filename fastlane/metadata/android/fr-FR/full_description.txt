@@ -1,0 +1,14 @@
+Snotch bloque les applis que tu choisis (Instagram, TikTok, YouTube…) dès qu'une de tes règles s'applique : un écran « Refusé. » passe alors devant l'appli.
+
+Les règles :
+• un temps autorisé par jour, cumulé sur toutes les applis bloquées (à 0, elles restent fermées toute la journée) ;
+• une plage bloquée, par exemple de 22:00 à 07:00, sur les jours de ton choix ;
+• une session de concentration de 25 min, 1 h ou 2 h.
+
+Tu peux quand même ouvrir une appli bloquée : 15 secondes d'attente, puis 5 minutes d'accès. Le compteur de craquages du jour augmente.
+
+L'écran d'accueil affiche ton temps d'écran du jour, au total et par appli.
+
+Mode groupe : un temps commun pour tout le monde, la liste des membres avec leur temps du jour, et une notification quand quelqu'un craque. Le groupe passe par un petit serveur PHP libre, fourni dans le dépôt, à installer sur ton propre hébergement (un mutualisé suffit). Sans serveur, tout le reste fonctionne hors ligne.
+
+Autorisations à donner au premier lancement : accès aux données d'utilisation (savoir quelle appli est ouverte), affichage par-dessus les autres applis (écran de blocage), et batterie sans restriction pour que le téléphone ne coupe pas Snotch. Pas de service d'accessibilité, pas de publicité, pas de pisteur.
