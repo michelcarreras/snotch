@@ -1,4 +1,4 @@
-package fr.carreras.snotch
+package fr.carreras.tempusfugit
 
 import android.Manifest
 import android.app.Activity
@@ -44,7 +44,7 @@ class MainActivity : Activity() {
 
     private fun render() {
         val col = page()
-        col.title("Snotch")
+        col.title("TP Tempus Fugit")
 
         setup(col)
         if (!Usage.hasPermission(this)) return
@@ -165,13 +165,14 @@ class MainActivity : Activity() {
             "Autoriser l'affichage", Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkgUri())
         )
         if (!installOk) step(
-            "Installation d'applis : pour que Snotch se mette à jour tout seul.",
+            "Installation d'applis : pour que TP Tempus Fugit se mette à jour tout seul.",
             "Autoriser les mises à jour", Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, pkgUri())
         )
         if (!batteryOk) step(
-            "Batterie sans restriction : sinon le téléphone peut couper Snotch en arrière-plan.",
+            "Batterie sans restriction : sinon le téléphone peut couper TP Tempus Fugit en arrière-plan.",
             "Retirer la restriction",
-            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkgUri())
+            if (Updater.DIRECT_BATTERY_REQUEST) Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkgUri())
+            else Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
         )
         col.rule(24)
     }

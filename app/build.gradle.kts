@@ -4,27 +4,36 @@ plugins {
 }
 
 android {
-    namespace = "fr.carreras.snotch"
-    compileSdk = 35
+    namespace = "fr.carreras.tempusfugit"
+    compileSdk = 36
 
     defaultConfig {
-        applicationId = "fr.carreras.snotch"
+        applicationId = "fr.carreras.tempusfugit"
         minSdk = 26
-        targetSdk = 35
-        // À augmenter à chaque version publiée, puis créer le tag git vX.Y.Z correspondant.
-        // F-Droid lit ces deux lignes telles quelles : garder des valeurs littérales.
+        targetSdk = 36
+        // À augmenter à chaque version publiée (le Play Store refuse un versionCode déjà envoyé).
         versionCode = 5
         versionName = "1.1.0"
     }
 
     signingConfigs {
         // Clé fixe versionnée, pour la variante GitHub : chaque nouvel APK s'installe par-dessus l'ancien.
-        // F-Droid compile la variante fdroid sans signature et la signe avec sa propre clé.
-        create("snotch") {
-            storeFile = file("snotch.keystore")
+        create("release") {
+            storeFile = file("tempusfugit.keystore")
             storePassword = "snotch"
             keyAlias = "snotch"
             keyPassword = "snotch"
+        }
+        // Clé d'upload du Play Store : jamais dans le dépôt. GitHub Actions la fournit
+        // à partir des secrets UPLOAD_KEYSTORE_BASE64 et UPLOAD_KEYSTORE_PASSWORD.
+        val uploadFile = System.getenv("UPLOAD_KEYSTORE_FILE")
+        if (uploadFile != null) {
+            create("upload") {
+                storeFile = file(uploadFile)
+                storePassword = System.getenv("UPLOAD_KEYSTORE_PASSWORD")
+                keyAlias = "upload"
+                keyPassword = System.getenv("UPLOAD_KEYSTORE_PASSWORD")
+            }
         }
     }
 
@@ -33,17 +42,18 @@ android {
         // APK de la release GitHub, avec mise à jour automatique intégrée.
         create("github") {
             dimension = "distribution"
-            signingConfig = signingConfigs.getByName("snotch")
+            signingConfig = signingConfigs.getByName("release")
         }
-        // Version F-Droid : pas de téléchargement d'APK, pas de permission d'installation.
-        create("fdroid") {
+        // Version Play Store : pas de téléchargement d'APK ni de permission d'installation.
+        create("play") {
             dimension = "distribution"
+            signingConfigs.findByName("upload")?.let { signingConfig = it }
         }
     }
 
     buildTypes {
         getByName("debug") {
-            signingConfig = signingConfigs.getByName("snotch")
+            signingConfig = signingConfigs.getByName("release")
         }
         getByName("release") {
             isMinifyEnabled = false
@@ -60,10 +70,5 @@ android {
     lint {
         checkReleaseBuilds = false
         abortOnError = false
-    }
-    dependenciesInfo {
-        // Bloc de dépendances chiffré par Google, illisible pour F-Droid.
-        includeInApk = false
-        includeInBundle = false
     }
 }

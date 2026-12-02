@@ -1,6 +1,6 @@
 <?php
 /*
- * Snotch – serveur du mode groupe.
+ * TP Tempus Fugit – serveur du mode groupe.
  * Un seul fichier, PHP 7.4+ avec PDO (SQLite ou MySQL). Fonctionne sur un hébergement OVH Perso.
  * Toutes les requêtes : POST, corps JSON, champ "action".
  */
@@ -27,7 +27,10 @@ function clean(string $s, int $max): string {
 
 $configFile = __DIR__ . '/config.php';
 $config = file_exists($configFile) ? require $configFile : [];
-$dsn = $config['dsn'] ?? ('sqlite:' . __DIR__ . '/data/snotch.sqlite');
+// Ancien nom de la base (quand l'appli s'appelait Snotch) : repris s'il existe déjà.
+$oldDb = __DIR__ . '/data/snotch.sqlite';
+$defaultDb = file_exists($oldDb) ? $oldDb : __DIR__ . '/data/tempus-fugit.sqlite';
+$dsn = $config['dsn'] ?? ('sqlite:' . $defaultDb);
 
 try {
     if (strpos($dsn, 'sqlite:') === 0) {
@@ -58,7 +61,7 @@ $db->exec('CREATE TABLE IF NOT EXISTS sn_events (
 // Ouvert dans un navigateur : simple test que PHP et la base fonctionnent.
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     $n = (int)$db->query('SELECT COUNT(*) FROM sn_groups')->fetchColumn();
-    out(['ok' => true, 'app' => 'snotch', 'base' => strtok($dsn, ':'), 'groupes' => $n]);
+    out(['ok' => true, 'app' => 'tp-tempus-fugit', 'base' => strtok($dsn, ':'), 'groupes' => $n]);
 }
 
 $in = json_decode(file_get_contents('php://input'), true);

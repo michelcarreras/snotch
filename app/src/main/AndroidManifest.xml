@@ -8,7 +8,6 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
@@ -30,7 +29,7 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="false"
-        android:theme="@style/Snotch">
+        android:theme="@style/TempusFugit">
 
         <activity
             android:name=".MainActivity"
@@ -52,8 +51,8 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:launchMode="singleTask"
-            android:taskAffinity="fr.carreras.snotch.block"
-            android:theme="@style/Snotch.Block" />
+            android:taskAffinity="fr.carreras.tempusfugit.block"
+            android:theme="@style/TempusFugit.Block" />
 
         <service
             android:name=".BlockService"

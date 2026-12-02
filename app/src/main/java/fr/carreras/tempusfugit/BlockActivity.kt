@@ -1,13 +1,15 @@
-package fr.carreras.snotch
+package fr.carreras.tempusfugit
 
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.os.CountDownTimer
 import android.view.Gravity
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.window.OnBackInvokedDispatcher
 
 /** L'écran qui passe devant une appli bloquée. */
 class BlockActivity : Activity() {
@@ -18,6 +20,13 @@ class BlockActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = Store(this)
+        // Android 16 (cible 36) n'appelle plus onBackPressed : sans ce rappel,
+        // le bouton retour fermerait l'écran et laisserait voir l'appli bloquée.
+        if (Build.VERSION.SDK_INT >= 33) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT
+            ) { goHome() }
+        }
         render(intent)
     }
 
@@ -45,7 +54,7 @@ class BlockActivity : Activity() {
         }
         col.addView(icon, LinearLayout.LayoutParams(dp(56), dp(56)))
         col.text("Refusé.", 52f, Ui.ACCENT, Ui.DISPLAY, 18)
-        col.text("$label est bloquée par Snotch.", 20f, Color.WHITE, Ui.BODY_BOLD, 8)
+        col.text("$label est bloquée par TP Tempus Fugit.", 20f, Color.WHITE, Ui.BODY_BOLD, 8)
         col.text(reason, 16f, Color.parseColor("#B8B3A7"), top = 10)
 
         val b = Rules.budget(this, store)

@@ -1,4 +1,4 @@
-package fr.carreras.snotch
+package fr.carreras.tempusfugit
 
 import android.app.Activity
 import android.content.Context
@@ -15,14 +15,14 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import fr.carreras.snotch.Ui.PAPER
-import fr.carreras.snotch.Ui.INK
-import fr.carreras.snotch.Ui.MUTED
-import fr.carreras.snotch.Ui.LINE
-import fr.carreras.snotch.Ui.ACCENT
-import fr.carreras.snotch.Ui.DISPLAY
-import fr.carreras.snotch.Ui.BODY
-import fr.carreras.snotch.Ui.BODY_BOLD
+import fr.carreras.tempusfugit.Ui.PAPER
+import fr.carreras.tempusfugit.Ui.INK
+import fr.carreras.tempusfugit.Ui.MUTED
+import fr.carreras.tempusfugit.Ui.LINE
+import fr.carreras.tempusfugit.Ui.ACCENT
+import fr.carreras.tempusfugit.Ui.DISPLAY
+import fr.carreras.tempusfugit.Ui.BODY
+import fr.carreras.tempusfugit.Ui.BODY_BOLD
 
 /** Petite boîte à outils pour construire les écrans en code, sans XML ni dépendance. */
 object Ui {

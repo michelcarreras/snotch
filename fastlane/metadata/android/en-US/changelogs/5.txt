@@ -1,1 +1,1 @@
-First release on F-Droid.
+First public release.
