@@ -93,4 +93,4 @@ La variante GitHub est signée avec la clé `app/snotch.keystore` (mot de passe 
 
 ## Licence
 
-GPL-3.0 ou ultérieure, voir `LICENSE`. Le serveur PHP du dossier `server/` est sous la même licence.
+© byMdS. GPL-3.0 ou ultérieure, voir `LICENSE`. Le serveur PHP du dossier `server/` est sous la même licence.
