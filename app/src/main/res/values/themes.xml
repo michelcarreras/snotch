@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Snotch" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="TempusFugit" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/paper</item>
         <item name="android:statusBarColor">@color/paper</item>
         <item name="android:navigationBarColor">@color/paper</item>
@@ -9,7 +9,7 @@
         <item name="android:colorAccent">@color/accent</item>
         <item name="android:colorPrimary">@color/ink</item>
     </style>
-    <style name="Snotch.Block">
+    <style name="TempusFugit.Block">
         <item name="android:windowBackground">@color/ink</item>
         <item name="android:statusBarColor">@color/ink</item>
         <item name="android:navigationBarColor">@color/ink</item>

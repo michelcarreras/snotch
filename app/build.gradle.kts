@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "fr.carreras.snotch"
+    namespace = "fr.carreras.tempusfugit"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "fr.carreras.snotch"
+        applicationId = "fr.carreras.tempusfugit"
         minSdk = 26
         targetSdk = 35
         // À augmenter à chaque version publiée, puis créer le tag git vX.Y.Z correspondant.
@@ -20,8 +20,8 @@ android {
     signingConfigs {
         // Clé fixe versionnée, pour la variante GitHub : chaque nouvel APK s'installe par-dessus l'ancien.
         // F-Droid compile la variante fdroid sans signature et la signe avec sa propre clé.
-        create("snotch") {
-            storeFile = file("snotch.keystore")
+        create("release") {
+            storeFile = file("tempusfugit.keystore")
             storePassword = "snotch"
             keyAlias = "snotch"
             keyPassword = "snotch"
@@ -33,7 +33,7 @@ android {
         // APK de la release GitHub, avec mise à jour automatique intégrée.
         create("github") {
             dimension = "distribution"
-            signingConfig = signingConfigs.getByName("snotch")
+            signingConfig = signingConfigs.getByName("release")
         }
         // Version F-Droid : pas de téléchargement d'APK, pas de permission d'installation.
         create("fdroid") {
@@ -43,7 +43,7 @@ android {
 
     buildTypes {
         getByName("debug") {
-            signingConfig = signingConfigs.getByName("snotch")
+            signingConfig = signingConfigs.getByName("release")
         }
         getByName("release") {
             isMinifyEnabled = false

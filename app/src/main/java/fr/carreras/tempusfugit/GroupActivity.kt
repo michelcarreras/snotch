@@ -1,4 +1,4 @@
-package fr.carreras.snotch
+package fr.carreras.tempusfugit
 
 import android.app.Activity
 import android.app.AlertDialog
@@ -38,7 +38,7 @@ class GroupActivity : Activity() {
         col.text("Un temps d'écran commun pour tout le groupe. Quand quelqu'un force un blocage, les autres reçoivent une notification.", 15f, Ui.MUTED, top = 6)
 
         col.label("Serveur")
-        val server = col.field("https://exemple.fr/snotch/api.php", store.serverUrl)
+        val server = col.field("https://exemple.fr/tempus-fugit/api.php", store.serverUrl)
         col.text("L'adresse du fichier api.php installé sur ton hébergement (voir le dossier server du dépôt).", 13f, Ui.MUTED, top = 6)
         col.label("Ton prénom")
         val name = col.field("Prénom", store.myName)
@@ -175,7 +175,7 @@ class GroupActivity : Activity() {
     }
 
     private fun share(code: String) {
-        val text = "Rejoins mon groupe sur Snotch. Serveur : ${store.serverUrl}  Code : $code"
+        val text = "Rejoins mon groupe sur TP Tempus Fugit. Serveur : ${store.serverUrl}  Code : $code"
         startActivity(Intent.createChooser(
             Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text),
             "Inviter"

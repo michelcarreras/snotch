@@ -2,13 +2,13 @@ Categories:
   - System
 License: GPL-3.0-or-later
 AuthorName: byMdS
-SourceCode: https://github.com/michelcarreras/snotch
-IssueTracker: https://github.com/michelcarreras/snotch/issues
+SourceCode: https://github.com/michelcarreras/tp-tempus-fugit
+IssueTracker: https://github.com/michelcarreras/tp-tempus-fugit/issues
 
-AutoName: Snotch
+AutoName: TP Tempus Fugit
 
 RepoType: git
-Repo: https://github.com/michelcarreras/snotch.git
+Repo: https://github.com/michelcarreras/tp-tempus-fugit.git
 
 Builds:
   - versionName: 1.1.0
@@ -18,7 +18,7 @@ Builds:
     gradle:
       - fdroid
     rm:
-      - app/snotch.keystore
+      - app/tempusfugit.keystore
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9.]+$

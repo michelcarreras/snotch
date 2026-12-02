@@ -1,4 +1,4 @@
-# Snotch
+# TP Tempus Fugit
 
 Appli Android qui bloque les applis qui te font perdre du temps, seul ou à plusieurs. Inspirée de Snitch.
 
@@ -17,20 +17,20 @@ Appli Android qui bloque les applis qui te font perdre du temps, seul ou à plus
 Deux variantes, construites à partir du même code :
 
 - **F-Droid** (une fois l'appli acceptée) : installée et mise à jour par F-Droid, signée avec la clé de F-Droid.
-- **GitHub** : chaque push sur `main` compile l'appli avec GitHub Actions et met à jour la release **latest**. Sur le téléphone : onglet *Releases* du dépôt, `snotch.apk`, puis autoriser l'installation depuis le navigateur. Cette variante se met à jour toute seule.
+- **GitHub** : chaque push sur `main` compile l'appli avec GitHub Actions et met à jour la release **latest**. Sur le téléphone : onglet *Releases* du dépôt, `tp-tempus-fugit.apk`, puis autoriser l'installation depuis le navigateur. Cette variante se met à jour toute seule.
 
-Les deux variantes ne sont pas signées avec la même clé : pour passer de l'une à l'autre, il faut désinstaller Snotch d'abord (les réglages sont perdus).
+Les deux variantes ne sont pas signées avec la même clé : pour passer de l'une à l'autre, il faut désinstaller TP Tempus Fugit d'abord (les réglages sont perdus).
 
 Au premier lancement, l'appli liste ce qu'il faut autoriser :
 
 1. **Accès aux données d'utilisation**, pour savoir quelle appli est ouverte et mesurer le temps passé.
 2. **Affichage par-dessus les autres applis**, pour faire passer l'écran de blocage devant.
 3. **Installation d'applis**, pour les mises à jour automatiques (variante GitHub seulement).
-4. **Batterie sans restriction**, pour que le téléphone ne coupe pas Snotch (utile sur realme, OPPO, Xiaomi…).
+4. **Batterie sans restriction**, pour que le téléphone ne coupe pas TP Tempus Fugit (utile sur realme, OPPO, Xiaomi…).
 
-Snotch n'utilise pas de service d'accessibilité : Play Protect bloque l'installation hors Play Store des applis qui en déclarent un.
+TP Tempus Fugit n'utilise pas de service d'accessibilité : Play Protect bloque l'installation hors Play Store des applis qui en déclarent un.
 
-Une notification discrète « Snotch surveille tes applis » reste affichée : Android l'exige pour qu'un service tourne en arrière-plan. On peut la masquer dans les réglages de notification de l'appli.
+Une notification discrète « TP Tempus Fugit surveille tes applis » reste affichée : Android l'exige pour qu'un service tourne en arrière-plan. On peut la masquer dans les réglages de notification de l'appli.
 
 ## Mises à jour
 
@@ -53,9 +53,9 @@ Tout ce dont F-Droid a besoin est dans le dépôt :
 
 - la variante `fdroid` (`./gradlew assembleFdroidRelease`), sans auto-mise à jour ;
 - les textes et l'icône de la fiche dans `fastlane/metadata/android/` ;
-- la fiche de build à soumettre, `fdroid/fr.carreras.snotch.yml`.
+- la fiche de build à soumettre, `fdroid/fr.carreras.tempusfugit.yml`.
 
-Pour la première soumission : créer un compte sur gitlab.com, forker https://gitlab.com/fdroid/fdroiddata, copier `fdroid/fr.carreras.snotch.yml` dans `metadata/` du fork, puis ouvrir une merge request avec le modèle « App inclusion ». Le tag `v1.1.0` doit exister sur GitHub avant. Ensuite, les nouvelles versions sont détectées seules à partir des tags `vX.Y.Z`.
+Pour la première soumission : créer un compte sur gitlab.com, forker https://gitlab.com/fdroid/fdroiddata, copier `fdroid/fr.carreras.tempusfugit.yml` dans `metadata/` du fork, puis ouvrir une merge request avec le modèle « App inclusion ». Le tag `v1.1.0` doit exister sur GitHub avant. Ensuite, les nouvelles versions sont détectées seules à partir des tags `vX.Y.Z`.
 
 Des captures d'écran peuvent être ajoutées dans `fastlane/metadata/android/fr-FR/images/phoneScreenshots/` (fichiers `1.png`, `2.png`…).
 
@@ -63,9 +63,9 @@ Des captures d'écran peuvent être ajoutées dans `fastlane/metadata/android/fr
 
 Le groupe passe par un petit serveur PHP, un seul fichier : `server/api.php`. Il tourne sur un hébergement mutualisé classique (OVH Perso, PHP 7.4 ou plus).
 
-1. Copier le dossier `server/` sur l'hébergement, par exemple dans `www/snotch/`.
+1. Copier le dossier `server/` sur l'hébergement, par exemple dans `www/tempus-fugit/`.
 2. C'est tout : sans configuration, il crée une base SQLite dans `server/data/`, protégée par le `.htaccess`. Pour utiliser MySQL à la place, copier `config.sample.php` en `config.php` et remplir les accès.
-3. Dans l'appli, écran Groupe, indiquer l'adresse complète, par exemple `https://carreras.fr/snotch/api.php`.
+3. Dans l'appli, écran Groupe, indiquer l'adresse complète, par exemple `https://carreras.fr/tempus-fugit/api.php`.
 
 L'adresse doit être en **https** : Android refuse le http simple.
 
@@ -80,7 +80,7 @@ Android Studio, ou en ligne de commande avec le SDK Android installé :
 ./gradlew assembleFdroidRelease   # APK non signé, tel que F-Droid le construit
 ```
 
-La variante GitHub est signée avec la clé `app/snotch.keystore` (mot de passe `snotch`), versionnée exprès pour que chaque nouvelle version s'installe par-dessus la précédente. C'est une clé de dépannage, pas une clé de publication sur le Play Store. F-Droid supprime ce fichier avant de compiler.
+La variante GitHub est signée avec la clé `app/tempusfugit.keystore` (mot de passe `snotch`), versionnée exprès pour que chaque nouvelle version s'installe par-dessus la précédente. C'est une clé de dépannage, pas une clé de publication sur le Play Store. F-Droid supprime ce fichier avant de compiler.
 
 ## Organisation du code
 

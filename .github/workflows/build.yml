@@ -29,16 +29,16 @@ jobs:
 
       - name: Renommer
         run: |
-          cp app/build/outputs/apk/github/release/app-github-release.apk snotch.apk
+          cp app/build/outputs/apk/github/release/app-github-release.apk tp-tempus-fugit.apk
           # numéro de version lu par l'appli pour savoir s'il faut se mettre à jour
           grep -oP '^\s*versionCode = \K\d+' app/build.gradle.kts > version.txt
           echo "versionCode $(cat version.txt)"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: snotch-apk
+          name: tp-tempus-fugit-apk
           path: |
-            snotch.apk
+            tp-tempus-fugit.apk
             app/build/outputs/apk/fdroid/release/*.apk
 
       # Une seule release "latest" toujours à jour : lien de téléchargement fixe depuis le téléphone.
@@ -48,7 +48,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest snotch.apk version.txt \
-            --title "Snotch $(cat version.txt) (build ${{ github.run_number }})" \
+          gh release create latest tp-tempus-fugit.apk version.txt \
+            --title "TP Tempus Fugit $(cat version.txt) (build ${{ github.run_number }})" \
             --notes "APK compilé automatiquement depuis ${{ github.sha }}." \
             --latest

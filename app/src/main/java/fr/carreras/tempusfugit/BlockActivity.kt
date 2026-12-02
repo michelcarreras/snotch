@@ -1,4 +1,4 @@
-package fr.carreras.snotch
+package fr.carreras.tempusfugit
 
 import android.app.Activity
 import android.content.Intent
@@ -45,7 +45,7 @@ class BlockActivity : Activity() {
         }
         col.addView(icon, LinearLayout.LayoutParams(dp(56), dp(56)))
         col.text("Refusé.", 52f, Ui.ACCENT, Ui.DISPLAY, 18)
-        col.text("$label est bloquée par Snotch.", 20f, Color.WHITE, Ui.BODY_BOLD, 8)
+        col.text("$label est bloquée par TP Tempus Fugit.", 20f, Color.WHITE, Ui.BODY_BOLD, 8)
         col.text(reason, 16f, Color.parseColor("#B8B3A7"), top = 10)
 
         val b = Rules.budget(this, store)

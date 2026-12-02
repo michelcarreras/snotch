@@ -1,4 +1,4 @@
-package fr.carreras.snotch
+package fr.carreras.tempusfugit
 
 import android.Manifest
 import android.app.NotificationChannel
@@ -122,7 +122,7 @@ object Group {
         val icon = ctx.resources.getIdentifier("ic_notif", "drawable", ctx.packageName)
         val n = Notification.Builder(ctx, "group")
             .setSmallIcon(icon)
-            .setContentTitle("Snotch")
+            .setContentTitle("TP Tempus Fugit")
             .setContentText(text)
             .setAutoCancel(true)
             .setContentIntent(

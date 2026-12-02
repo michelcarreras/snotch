@@ -1,4 +1,4 @@
-package fr.carreras.snotch
+package fr.carreras.tempusfugit
 
 import android.content.Context
 import android.content.Intent
@@ -17,7 +17,7 @@ object Apps {
     fun icon(ctx: Context, pkg: String): Drawable? =
         try { ctx.packageManager.getApplicationIcon(pkg) } catch (_: Exception) { null }
 
-    /** Applis qui ont une icône dans le tiroir, sauf Snotch. Triées par nom. */
+    /** Applis qui ont une icône dans le tiroir, sauf TP Tempus Fugit. Triées par nom. */
     fun launchable(ctx: Context): List<Info> {
         val pm = ctx.packageManager
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)

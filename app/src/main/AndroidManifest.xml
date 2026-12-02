@@ -30,7 +30,7 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="false"
-        android:theme="@style/Snotch">
+        android:theme="@style/TempusFugit">
 
         <activity
             android:name=".MainActivity"
@@ -52,8 +52,8 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:launchMode="singleTask"
-            android:taskAffinity="fr.carreras.snotch.block"
-            android:theme="@style/Snotch.Block" />
+            android:taskAffinity="fr.carreras.tempusfugit.block"
+            android:theme="@style/TempusFugit.Block" />
 
         <service
             android:name=".BlockService"
