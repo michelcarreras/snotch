@@ -3,6 +3,7 @@ name: APK
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -22,27 +23,32 @@ jobs:
       # Le SDK Android est déjà présent sur les machines ubuntu de GitHub.
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Compiler l'APK
-        run: ./gradlew assembleRelease --stacktrace
+      # Les deux variantes : github (release ci-dessous) et fdroid (vérifie que F-Droid pourra compiler).
+      - name: Compiler les APK
+        run: ./gradlew assembleGithubRelease assembleFdroidRelease --stacktrace
 
       - name: Renommer
         run: |
-          cp app/build/outputs/apk/release/app-release.apk snotch.apk
+          cp app/build/outputs/apk/github/release/app-github-release.apk snotch.apk
           # numéro de version lu par l'appli pour savoir s'il faut se mettre à jour
-          echo "${{ github.run_number }}" > version.txt
+          grep -oP '^\s*versionCode = \K\d+' app/build.gradle.kts > version.txt
+          echo "versionCode $(cat version.txt)"
 
       - uses: actions/upload-artifact@v4
         with:
           name: snotch-apk
-          path: snotch.apk
+          path: |
+            snotch.apk
+            app/build/outputs/apk/fdroid/release/*.apk
 
       # Une seule release "latest" toujours à jour : lien de téléchargement fixe depuis le téléphone.
       - name: Publier la release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest snotch.apk version.txt \
-            --title "Snotch build ${{ github.run_number }}" \
+            --title "Snotch $(cat version.txt) (build ${{ github.run_number }})" \
             --notes "APK compilé automatiquement depuis ${{ github.sha }}." \
             --latest

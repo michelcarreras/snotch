@@ -11,13 +11,16 @@ android {
         applicationId = "fr.carreras.snotch"
         minSdk = 26
         targetSdk = 35
-        versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1)
-        versionName = "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+        // À augmenter à chaque version publiée, puis créer le tag git vX.Y.Z correspondant.
+        // F-Droid lit ces deux lignes telles quelles : garder des valeurs littérales.
+        versionCode = 5
+        versionName = "1.1.0"
     }
 
     signingConfigs {
-        // Clé fixe versionnée : chaque nouvel APK s'installe par-dessus l'ancien.
-        getByName("debug") {
+        // Clé fixe versionnée, pour la variante GitHub : chaque nouvel APK s'installe par-dessus l'ancien.
+        // F-Droid compile la variante fdroid sans signature et la signe avec sa propre clé.
+        create("snotch") {
             storeFile = file("snotch.keystore")
             storePassword = "snotch"
             keyAlias = "snotch"
@@ -25,13 +28,25 @@ android {
         }
     }
 
+    flavorDimensions += "distribution"
+    productFlavors {
+        // APK de la release GitHub, avec mise à jour automatique intégrée.
+        create("github") {
+            dimension = "distribution"
+            signingConfig = signingConfigs.getByName("snotch")
+        }
+        // Version F-Droid : pas de téléchargement d'APK, pas de permission d'installation.
+        create("fdroid") {
+            dimension = "distribution"
+        }
+    }
+
     buildTypes {
         getByName("debug") {
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("snotch")
         }
         getByName("release") {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
@@ -45,5 +60,10 @@ android {
     lint {
         checkReleaseBuilds = false
         abortOnError = false
+    }
+    dependenciesInfo {
+        // Bloc de dépendances chiffré par Google, illisible pour F-Droid.
+        includeInApk = false
+        includeInBundle = false
     }
 }
