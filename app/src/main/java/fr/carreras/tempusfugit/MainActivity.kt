@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.PowerManager
 import android.provider.Settings
 import android.view.Gravity
 import android.widget.ImageView
@@ -26,7 +25,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = Store(this)
-        if (Build.VERSION.SDK_INT >= 33 &&
+        if ((Guard.NOTIFICATIONS_AT_START || store.inGroup) && Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
@@ -36,7 +35,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         visible = true
-        BlockService.startIfReady(this)
+        Guard.start(this)
         render()
         if (System.currentTimeMillis() - store.lastUpdateCheck > 30 * 60_000) Updater.check(this, interactive = false)
         if (store.inGroup) Group.sync(this) { if (!isFinishing) render() }
@@ -138,42 +137,18 @@ class MainActivity : Activity() {
     }
 
     private fun setup(col: LinearLayout) {
-        val usageOk = Usage.hasPermission(this)
-        val overlayOk = Settings.canDrawOverlays(this)
-        val installOk = Updater.canInstall(this)
-        val pm = getSystemService(POWER_SERVICE) as PowerManager
-        val batteryOk = pm.isIgnoringBatteryOptimizations(packageName)
-        if (usageOk && overlayOk && installOk && batteryOk) return
+        val steps = Guard.steps(this)
+        if (steps.isEmpty()) return
 
         col.label("À régler une fois", 22)
-        var first = true
-        fun step(text: String, button: String, intent: Intent) {
-            col.text(text, 15f, top = 12)
-            col.wideButton(button, primary = first, top = 8) {
-                runCatching { startActivity(intent) }.onFailure {
+        steps.forEachIndexed { n, step ->
+            col.text(step.text, 15f, top = 12)
+            col.wideButton(step.button, primary = n == 0, top = 8) {
+                runCatching { step.open(this) }.onFailure {
                     startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri()))
                 }
             }
-            first = false
         }
-        if (!usageOk) step(
-            "Accès aux données d'utilisation : pour savoir quelle appli est ouverte et mesurer ton temps.",
-            "Autoriser l'accès", Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
-        )
-        if (!overlayOk) step(
-            "Affichage par-dessus les autres applis : pour faire passer l'écran de blocage devant.",
-            "Autoriser l'affichage", Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkgUri())
-        )
-        if (!installOk) step(
-            "Installation d'applis : pour que TP Tempus Fugit se mette à jour tout seul.",
-            "Autoriser les mises à jour", Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, pkgUri())
-        )
-        if (!batteryOk) step(
-            "Batterie sans restriction : sinon le téléphone peut couper TP Tempus Fugit en arrière-plan.",
-            "Retirer la restriction",
-            if (Updater.DIRECT_BATTERY_REQUEST) Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkgUri())
-            else Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-        )
         col.rule(24)
     }
 

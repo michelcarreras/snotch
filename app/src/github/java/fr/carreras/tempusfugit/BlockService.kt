@@ -20,20 +20,15 @@ import android.os.PowerManager
 import android.provider.Settings
 
 /**
- * Service de premier plan. Écran allumé, il regarde chaque seconde quelle appli est devant
- * (via les événements d'utilisation) et lance l'écran de blocage si une règle s'applique.
- * Écran éteint, il ne fait rien.
+ * Variante GitHub. Service de premier plan : écran allumé, il regarde chaque seconde quelle appli
+ * est devant (via les événements d'utilisation) et passe la main au [Watcher]. Écran éteint, il ne fait rien.
  */
 class BlockService : Service() {
 
     private val handler = Handler(Looper.getMainLooper())
-    private lateinit var store: Store
+    private lateinit var watcher: Watcher
     private lateinit var usm: UsageStatsManager
-    private var current: String? = null
     private var lastQuery = 0L
-    private var lastRuleCheck = 0L
-    private var lastBlock = 0L
-    private var lastBlockedPkg: String? = null
     private var running = false
 
     private val poll = object : Runnable {
@@ -55,7 +50,7 @@ class BlockService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        store = Store(this)
+        watcher = Watcher(this)
         usm = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         goForeground()
         registerReceiver(screen, IntentFilter().apply {
@@ -81,19 +76,8 @@ class BlockService : Service() {
     }
 
     private fun step() {
-        val now = System.currentTimeMillis()
-        val fg = latestForeground(now)
-        val changed = fg != null && fg != current
-        if (fg != null) current = fg
-        val pkg = current ?: return
-
-        // Vérifie à chaque changement d'appli, et toutes les 15 s pour la limite qui s'épuise en cours d'usage.
-        if (changed || now - lastRuleCheck > 15_000) {
-            lastRuleCheck = now
-            check(pkg)
-        }
-        if (now - store.lastSync > SYNC_EVERY) Group.sync(this)
-        if (now - store.lastUpdateCheck > Updater.EVERY) Updater.check(this, interactive = false)
+        latestForeground(System.currentTimeMillis())?.let { watcher.onForeground(it) }
+        watcher.tick()
     }
 
     /** Dernière appli passée au premier plan depuis la requête précédente. */
@@ -108,21 +92,6 @@ class BlockService : Service() {
             if (e.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND) pkg = e.packageName
         }
         return pkg
-    }
-
-    private fun check(pkg: String) {
-        if (pkg == packageName) return
-        val reason = Rules.blockReason(this, store, pkg) ?: return
-        val now = System.currentTimeMillis()
-        if (pkg == lastBlockedPkg && now - lastBlock < 1500) return
-        lastBlock = now
-        lastBlockedPkg = pkg
-        startActivity(
-            Intent(this, BlockActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                .putExtra(BlockActivity.EXTRA_PKG, pkg)
-                .putExtra(BlockActivity.EXTRA_REASON, reason)
-        )
     }
 
     private fun goForeground() {
@@ -156,7 +125,6 @@ class BlockService : Service() {
 
     companion object {
         private const val POLL_MS = 1_000L
-        private const val SYNC_EVERY = 5 * 60_000L
         private const val CHANNEL = "service"
         private const val NOTIF_ID = 1
 

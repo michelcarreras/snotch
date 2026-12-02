@@ -11,4 +11,10 @@ L'écran d'accueil affiche ton temps d'écran du jour, au total et par appli.
 
 Mode groupe : un temps commun pour tout le monde, la liste des membres avec leur temps du jour, et une notification quand quelqu'un craque. Le groupe passe par un petit serveur PHP libre, fourni dans le dépôt, à installer sur ton propre hébergement (un mutualisé suffit). Sans serveur, tout le reste fonctionne hors ligne.
 
-Autorisations à donner au premier lancement : accès aux données d'utilisation (savoir quelle appli est ouverte), affichage par-dessus les autres applis (écran de blocage), et batterie sans restriction pour que le téléphone ne coupe pas TP Tempus Fugit. Pas de service d'accessibilité, pas de publicité, pas de pisteur.
+Deux autorisations à donner au premier lancement :
+• accès aux données d'utilisation, pour mesurer le temps passé sur chaque appli ;
+• service d'accessibilité, pour savoir quelle appli vient de s'ouvrir et afficher l'écran de blocage.
+
+Utilisation du service d'accessibilité : TP Tempus Fugit s'en sert uniquement pour détecter l'appli au premier plan et bloquer celles que tu as choisies. Il ne lit que le nom de cette appli, jamais le contenu de l'écran, ce que tu tapes ou tes messages, et rien de ce qu'il voit ne quitte le téléphone. L'appli l'explique et demande ton accord avant d'ouvrir les réglages. Tu peux le désactiver à tout moment dans Réglages > Accessibilité > TP Tempus Fugit, ou désinstaller l'appli : TP Tempus Fugit ne t'en empêche jamais.
+
+Pas de publicité, pas de pisteur, pas de compte.
