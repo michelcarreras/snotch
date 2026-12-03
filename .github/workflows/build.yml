@@ -50,13 +50,13 @@ jobs:
           grep -oP '^\s*versionCode = \K\d+' app/build.gradle.kts > version.txt
           echo "versionCode $(cat version.txt)"
 
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: tp-tempus-fugit-apk
           path: tp-tempus-fugit.apk
 
       # À télécharger depuis l'onglet Actions, puis à envoyer dans la Play Console.
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: tp-tempus-fugit-play-aab
           path: tp-tempus-fugit-play.aab
