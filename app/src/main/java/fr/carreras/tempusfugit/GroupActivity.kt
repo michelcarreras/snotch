@@ -1,8 +1,11 @@
 package fr.carreras.tempusfugit
 
+import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.LinearLayout
@@ -81,6 +84,10 @@ class GroupActivity : Activity() {
             if (r == null) { toast("Échec : $err"); return@async }
             store.groupToken = r.getString("token")
             store.lastSeenEvent = 0
+            // Alertes du groupe (« X a craqué ») : demandées ici, au moment où elles servent.
+            if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
             refresh()
         }
     }

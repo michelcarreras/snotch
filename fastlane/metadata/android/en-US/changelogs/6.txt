@@ -1,0 +1,2 @@
+Play Store version: blocking uses the accessibility service, only two permissions to grant.
+Group alerts: notification permission is requested when joining a group.
