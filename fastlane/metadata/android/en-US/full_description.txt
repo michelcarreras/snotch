@@ -1,6 +1,6 @@
 The app interface is in French only.
 
-TP Tempus Fugit blocks the apps you pick (Instagram, TikTok, YouTube…) whenever one of your rules applies: a "Refusé." screen covers the app.
+Snotch blocks the apps you pick (Instagram, TikTok, YouTube…) whenever one of your rules applies: a "Refusé." screen covers the app.
 
 Rules:
 • a daily time allowance shared by all blocked apps (set it to 0 to keep them closed all day);
@@ -17,6 +17,6 @@ Two permissions to grant on first launch:
 • usage access, to measure the time spent in each app;
 • accessibility service, to know which app has just opened and show the block screen.
 
-Accessibility service use: TP Tempus Fugit uses it only to detect the app in the foreground and block the ones you picked. It reads only that app's name, never screen content, what you type or your messages, and nothing it sees leaves the phone. The app explains this and asks for your consent before opening the settings. You can turn it off at any time in Settings > Accessibility > TP Tempus Fugit, or uninstall the app: TP Tempus Fugit never prevents it.
+Accessibility service use: Snotch uses it only to detect the app in the foreground and block the ones you picked. It reads only that app's name, never screen content, what you type or your messages, and nothing it sees leaves the phone. The app explains this and asks for your consent before opening the settings. You can turn it off at any time in Settings > Accessibility > Snotch, or uninstall the app: Snotch never prevents it.
 
 No ads, no trackers, no account.

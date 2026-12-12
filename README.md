@@ -1,4 +1,4 @@
-# TP Tempus Fugit
+# Snotch
 
 Appli Android qui bloque les applis qui te font perdre du temps, seul ou à plusieurs. Inspirée de Snitch.
 
@@ -17,9 +17,11 @@ Appli Android qui bloque les applis qui te font perdre du temps, seul ou à plus
 Deux variantes, construites à partir du même code :
 
 - **Play Store** (une fois l'appli publiée) : installée et mise à jour par le Play Store, signée par Google.
-- **GitHub** : chaque push sur `main` compile l'appli avec GitHub Actions et met à jour la release **latest**. Sur le téléphone : onglet *Releases* du dépôt, `tp-tempus-fugit.apk`, puis autoriser l'installation depuis le navigateur. Cette variante se met à jour toute seule.
+- **GitHub** : chaque push sur `main` compile l'appli avec GitHub Actions et met à jour la release **latest**. Sur le téléphone : onglet *Releases* du dépôt, `snotch.apk`, puis autoriser l'installation depuis le navigateur. Cette variante se met à jour toute seule.
 
-Les deux variantes ne sont pas signées avec la même clé : pour passer de l'une à l'autre, il faut désinstaller TP Tempus Fugit d'abord (les réglages sont perdus).
+Les deux variantes ne sont pas signées avec la même clé : pour passer de l'une à l'autre, il faut désinstaller Snotch d'abord (les réglages sont perdus).
+
+L'identifiant de l'appli est `fr.carreras.snotch` depuis le passage au nom Snotch. Un ancien APK « TP Tempus Fugit » (`fr.carreras.tempusfugit`) ne se met pas à jour vers Snotch : le désinstaller, puis installer `snotch.apk`.
 
 Au premier lancement, l'appli liste ce qu'il faut autoriser. Ce n'est pas la même chose selon la variante.
 
@@ -35,9 +37,9 @@ Les notifications ne sont demandées qu'en rejoignant un groupe, pour ses alerte
 1. **Accès aux données d'utilisation**, pour savoir quelle appli est ouverte et mesurer le temps passé.
 2. **Affichage par-dessus les autres applis**, pour faire passer l'écran de blocage devant.
 3. **Installation d'applis**, pour les mises à jour automatiques.
-4. **Batterie sans restriction**, pour que le téléphone ne coupe pas TP Tempus Fugit (utile sur realme, OPPO, Xiaomi…).
+4. **Batterie sans restriction**, pour que le téléphone ne coupe pas Snotch (utile sur realme, OPPO, Xiaomi…).
 
-La variante GitHub n'utilise pas le service d'accessibilité : installée par APK, Android grise cette option (« paramètres restreints ») et Play Protect peut bloquer l'installation. Elle affiche une notification discrète « TP Tempus Fugit surveille tes applis », exigée par Android pour son service de premier plan. On peut la masquer dans les réglages de notification de l'appli.
+La variante GitHub n'utilise pas le service d'accessibilité : installée par APK, Android grise cette option (« paramètres restreints ») et Play Protect peut bloquer l'installation. Elle affiche une notification discrète « Snotch surveille tes applis », exigée par Android pour son service de premier plan. On peut la masquer dans les réglages de notification de l'appli.
 
 ## Mises à jour
 
@@ -50,7 +52,7 @@ La variante Play Store ne contient pas ce code : ni téléchargement d'APK, ni p
 1. Dans `app/build.gradle.kts`, augmenter `versionCode` de 1 et changer `versionName` (par exemple `6` et `1.2.0`).
 2. Ajouter les notes de version dans `fastlane/metadata/android/fr-FR/changelogs/6.txt` (et `en-US`).
 3. Pousser sur `main` : la release GitHub est mise à jour et les téléphones en variante GitHub se mettent à jour.
-4. Dans l'onglet *Actions* du dépôt, ouvrir le dernier build de `main` et télécharger `tp-tempus-fugit-play-aab`. Dans la Play Console, créer une nouvelle version sur la piste voulue et y déposer le fichier `.aab`.
+4. Dans l'onglet *Actions* du dépôt, ouvrir le dernier build de `main` et télécharger `snotch-play-aab`. Dans la Play Console, créer une nouvelle version sur la piste voulue et y déposer le fichier `.aab`.
 
 Un push sans changement de `versionCode` reconstruit l'appli mais ne déclenche aucune mise à jour, et le Play Store refuse un `versionCode` déjà envoyé.
 
@@ -59,16 +61,16 @@ Un push sans changement de `versionCode` reconstruit l'appli mais ne déclenche 
 - Variante `play` : `./gradlew bundlePlayRelease` produit l'AAB à envoyer.
 - L'AAB est signé avec la clé d'upload, jamais versionnée. GitHub Actions la lit dans deux secrets du dépôt (*Settings → Secrets and variables → Actions*) : `UPLOAD_KEYSTORE_BASE64` (le fichier `.jks` encodé en base64) et `UPLOAD_KEYSTORE_PASSWORD`. Google re-signe ensuite l'appli avec sa propre clé (Play App Signing).
 - Textes, icône 512 px et bannière 1024 × 500 de la fiche : `fastlane/metadata/android/`.
-- Politique de confidentialité : `PRIVACY.md`, à donner sous la forme https://github.com/michelcarreras/tp-tempus-fugit/blob/main/PRIVACY.md.
+- Politique de confidentialité : `PRIVACY.md`, à donner sous la forme https://github.com/michelcarreras/snotch/blob/main/PRIVACY.md.
 - Captures d'écran à ajouter dans `fastlane/metadata/android/fr-FR/images/phoneScreenshots/` (au moins deux).
 
 ## Mode groupe : le serveur
 
 Le groupe passe par un petit serveur PHP, un seul fichier : `server/api.php`. Il tourne sur un hébergement mutualisé classique (OVH Perso, PHP 7.4 ou plus).
 
-1. Copier le dossier `server/` sur l'hébergement, par exemple dans `www/tempus-fugit/`.
+1. Copier le dossier `server/` sur l'hébergement, par exemple dans `www/snotch/`.
 2. C'est tout : sans configuration, il crée une base SQLite dans `server/data/`, protégée par le `.htaccess`. Pour utiliser MySQL à la place, copier `config.sample.php` en `config.php` et remplir les accès.
-3. Dans l'appli, écran Groupe, indiquer l'adresse complète, par exemple `https://carreras.fr/tempus-fugit/api.php`.
+3. Dans l'appli, écran Groupe, indiquer l'adresse complète, par exemple `https://carreras.fr/snotch/api.php`.
 
 L'adresse doit être en **https** : Android refuse le http simple.
 
@@ -83,7 +85,7 @@ Android Studio, ou en ligne de commande avec le SDK Android installé :
 ./gradlew bundlePlayRelease       # AAB pour le Play Store
 ```
 
-La variante GitHub est signée avec la clé `app/tempusfugit.keystore` (mot de passe `snotch`), versionnée exprès pour que chaque nouvelle version s'installe par-dessus la précédente. C'est une clé de dépannage, pas une clé de publication sur le Play Store. Elle ne sert pas pour le Play Store.
+La variante GitHub est signée avec la clé `app/snotch.keystore` (mot de passe `snotch`), versionnée exprès pour que chaque nouvelle version s'installe par-dessus la précédente. C'est une clé de dépannage, pas une clé de publication sur le Play Store. Elle ne sert pas pour le Play Store.
 
 ## Organisation du code
 

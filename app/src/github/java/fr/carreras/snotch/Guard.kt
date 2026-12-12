@@ -1,4 +1,4 @@
-package fr.carreras.tempusfugit
+package fr.carreras.snotch
 
 import android.content.Context
 import android.content.Intent
@@ -32,11 +32,11 @@ object Guard {
             "Autoriser l'affichage"
         ) { it.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg)) }
         if (!Updater.canInstall(ctx)) list += Step(
-            "Installation d'applis : pour que TP Tempus Fugit se mette à jour tout seul.",
+            "Installation d'applis : pour que Snotch se mette à jour tout seul.",
             "Autoriser les mises à jour"
         ) { it.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, pkg)) }
         if (!pm.isIgnoringBatteryOptimizations(ctx.packageName)) list += Step(
-            "Batterie sans restriction : sinon le téléphone peut couper TP Tempus Fugit en arrière-plan.",
+            "Batterie sans restriction : sinon le téléphone peut couper Snotch en arrière-plan.",
             "Retirer la restriction"
         ) { it.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg)) }
         return list

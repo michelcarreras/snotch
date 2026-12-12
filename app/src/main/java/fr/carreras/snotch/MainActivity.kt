@@ -1,4 +1,4 @@
-package fr.carreras.tempusfugit
+package fr.carreras.snotch
 
 import android.Manifest
 import android.app.Activity
@@ -43,7 +43,7 @@ class MainActivity : Activity() {
 
     private fun render() {
         val col = page()
-        col.title("TP Tempus Fugit")
+        col.title("Snotch")
 
         setup(col)
         if (!Usage.hasPermission(this)) return

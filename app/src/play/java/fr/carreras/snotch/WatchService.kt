@@ -1,4 +1,4 @@
-package fr.carreras.tempusfugit
+package fr.carreras.snotch
 
 import android.accessibilityservice.AccessibilityService
 import android.content.BroadcastReceiver

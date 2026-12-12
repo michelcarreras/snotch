@@ -1,4 +1,4 @@
-TP Tempus Fugit bloque les applis que tu choisis (Instagram, TikTok, YouTube…) dès qu'une de tes règles s'applique : un écran « Refusé. » passe alors devant l'appli.
+Snotch bloque les applis que tu choisis (Instagram, TikTok, YouTube…) dès qu'une de tes règles s'applique : un écran « Refusé. » passe alors devant l'appli.
 
 Les règles :
 • un temps autorisé par jour, cumulé sur toutes les applis bloquées (à 0, elles restent fermées toute la journée) ;
@@ -15,6 +15,6 @@ Deux autorisations à donner au premier lancement :
 • accès aux données d'utilisation, pour mesurer le temps passé sur chaque appli ;
 • service d'accessibilité, pour savoir quelle appli vient de s'ouvrir et afficher l'écran de blocage.
 
-Utilisation du service d'accessibilité : TP Tempus Fugit s'en sert uniquement pour détecter l'appli au premier plan et bloquer celles que tu as choisies. Il ne lit que le nom de cette appli, jamais le contenu de l'écran, ce que tu tapes ou tes messages, et rien de ce qu'il voit ne quitte le téléphone. L'appli l'explique et demande ton accord avant d'ouvrir les réglages. Tu peux le désactiver à tout moment dans Réglages > Accessibilité > TP Tempus Fugit, ou désinstaller l'appli : TP Tempus Fugit ne t'en empêche jamais.
+Utilisation du service d'accessibilité : Snotch s'en sert uniquement pour détecter l'appli au premier plan et bloquer celles que tu as choisies. Il ne lit que le nom de cette appli, jamais le contenu de l'écran, ce que tu tapes ou tes messages, et rien de ce qu'il voit ne quitte le téléphone. L'appli l'explique et demande ton accord avant d'ouvrir les réglages. Tu peux le désactiver à tout moment dans Réglages > Accessibilité > Snotch, ou désinstaller l'appli : Snotch ne t'en empêche jamais.
 
 Pas de publicité, pas de pisteur, pas de compte.

@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "fr.carreras.tempusfugit"
+    namespace = "fr.carreras.snotch"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "fr.carreras.tempusfugit"
+        applicationId = "fr.carreras.snotch"
         minSdk = 26
         targetSdk = 36
         // À augmenter à chaque version publiée (le Play Store refuse un versionCode déjà envoyé).
@@ -19,7 +19,7 @@ android {
     signingConfigs {
         // Clé fixe versionnée, pour la variante GitHub : chaque nouvel APK s'installe par-dessus l'ancien.
         create("release") {
-            storeFile = file("tempusfugit.keystore")
+            storeFile = file("snotch.keystore")
             storePassword = "snotch"
             keyAlias = "snotch"
             keyPassword = "snotch"

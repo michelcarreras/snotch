@@ -1,10 +1,10 @@
-# Politique de confidentialité de TP Tempus Fugit
+# Politique de confidentialité de Snotch
 
 Dernière mise à jour : 2 décembre 2026 (version 1.2.0). Éditeur : byMdS.
 
 ## Ce qui reste sur le téléphone
 
-TP Tempus Fugit lit les statistiques d'utilisation d'Android pour savoir quelle appli est ouverte et combien de temps tu y passes. Ces données, la liste des applis bloquées et tes règles restent sur ton téléphone. Elles ne sont envoyées nulle part, sauf ce qui est décrit plus bas pour le mode groupe.
+Snotch lit les statistiques d'utilisation d'Android pour savoir quelle appli est ouverte et combien de temps tu y passes. Ces données, la liste des applis bloquées et tes règles restent sur ton téléphone. Elles ne sont envoyées nulle part, sauf ce qui est décrit plus bas pour le mode groupe.
 
 L'appli ne contient ni publicité, ni outil de mesure d'audience, ni bibliothèque tierce. L'éditeur ne reçoit aucune donnée.
 
@@ -40,4 +40,4 @@ La version distribuée sur Google Play utilise l'API AccessibilityService d'Andr
 
 ## Contact
 
-Questions ou demandes : https://github.com/michelcarreras/tp-tempus-fugit/issues
+Questions ou demandes : https://github.com/michelcarreras/snotch/issues

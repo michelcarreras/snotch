@@ -1,4 +1,4 @@
-package fr.carreras.tempusfugit
+package fr.carreras.snotch
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -97,7 +97,7 @@ class BlockService : Service() {
     private fun goForeground() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "TP Tempus Fugit actif", NotificationManager.IMPORTANCE_MIN).apply {
+            NotificationChannel(CHANNEL, "Snotch actif", NotificationManager.IMPORTANCE_MIN).apply {
                 setShowBadge(false)
             }
         )
@@ -106,7 +106,7 @@ class BlockService : Service() {
         )
         val n = Notification.Builder(this, CHANNEL)
             .setSmallIcon(resources.getIdentifier("ic_notif", "drawable", packageName))
-            .setContentTitle("TP Tempus Fugit surveille tes applis")
+            .setContentTitle("Snotch surveille tes applis")
             .setContentIntent(open)
             .setOngoing(true)
             .build()
