@@ -13,4 +13,10 @@ The home screen shows today's screen time, in total and per app.
 
 Group mode: a shared time allowance, the list of members with their screen time for the day, and a notification when someone gives in. Groups go through a small free PHP server, included in the repository, that you host yourself (shared hosting is enough). Without a server, everything else works offline.
 
-Permissions to grant on first launch: usage access (to know which app is open), display over other apps (for the block screen), and unrestricted battery so the phone does not kill TP Tempus Fugit. No accessibility service, no ads, no trackers.
+Two permissions to grant on first launch:
+• usage access, to measure the time spent in each app;
+• accessibility service, to know which app has just opened and show the block screen.
+
+Accessibility service use: TP Tempus Fugit uses it only to detect the app in the foreground and block the ones you picked. It reads only that app's name, never screen content, what you type or your messages, and nothing it sees leaves the phone. The app explains this and asks for your consent before opening the settings. You can turn it off at any time in Settings > Accessibility > TP Tempus Fugit, or uninstall the app: TP Tempus Fugit never prevents it.
+
+No ads, no trackers, no account.

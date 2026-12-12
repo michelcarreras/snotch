@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="watch_summary">Bloque les applis que tu as choisies</string>
+    <string name="watch_description">TP Tempus Fugit utilise ce service pour savoir quelle appli vient de s\'ouvrir et afficher l\'écran de blocage quand une de tes règles s\'applique. Il lit uniquement le nom de l\'appli au premier plan, jamais le contenu de l\'écran ni ce que tu tapes. Rien ne quitte ton téléphone. Désactive-le ici pour arrêter le blocage.</string>
+</resources>

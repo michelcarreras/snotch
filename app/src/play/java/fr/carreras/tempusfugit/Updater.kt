@@ -18,12 +18,6 @@ object Updater {
     /** Pas de permission d'installation à demander dans cette variante. */
     fun canInstall(ctx: Context) = true
 
-    /**
-     * Le Play Store limite REQUEST_IGNORE_BATTERY_OPTIMIZATIONS : on ouvre la liste
-     * des optimisations de batterie au lieu de la demande directe.
-     */
-    const val DIRECT_BATTERY_REQUEST = false
-
     fun check(ctx: Context, interactive: Boolean, done: ((String) -> Unit)? = null) {
         done?.invoke("Les mises à jour arrivent par le Play Store.")
     }

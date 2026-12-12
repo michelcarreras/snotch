@@ -1,6 +1,6 @@
 # Politique de confidentialité de TP Tempus Fugit
 
-Dernière mise à jour : 2 décembre 2026. Éditeur : byMdS.
+Dernière mise à jour : 2 décembre 2026 (version 1.2.0). Éditeur : byMdS.
 
 ## Ce qui reste sur le téléphone
 
@@ -21,11 +21,21 @@ Le serveur renvoie ces mêmes informations aux autres membres du groupe. Ce serv
 
 Quand tu quittes le groupe, l'appli demande au serveur de te retirer. Pour une suppression complète des données d'un groupe, adresse-toi à la personne qui gère le serveur.
 
+## Service d'accessibilité
+
+La version distribuée sur Google Play utilise l'API AccessibilityService d'Android pour une seule fonction : détecter quelle appli passe au premier plan, afin d'afficher l'écran de blocage quand une règle choisie par l'utilisateur s'applique.
+
+- Le service reçoit uniquement les changements de fenêtre et n'en garde que le nom de l'appli (par exemple `com.instagram.android`).
+- Il n'a pas accès au contenu de l'écran (`canRetrieveWindowContent` désactivé) : il ne lit ni texte, ni saisie, ni messages, ni mots de passe.
+- Ce nom d'appli reste sur le téléphone. Il n'est ni enregistré, ni envoyé, ni partagé.
+- L'appli explique cet usage et demande l'accord de l'utilisateur avant d'ouvrir les réglages d'accessibilité. Le service se désactive à tout moment dans Réglages > Accessibilité, et l'appli ne bloque jamais sa désinstallation.
+
 ## Autorisations
 
-- Accès aux données d'utilisation : savoir quelle appli est au premier plan et mesurer le temps passé.
-- Affichage par-dessus les autres applis : faire passer l'écran de blocage devant l'appli bloquée.
-- Notifications : la notification permanente du service et les alertes du groupe.
+- Accès aux données d'utilisation : mesurer le temps passé sur chaque appli.
+- Service d'accessibilité (version Google Play) : voir ci-dessus.
+- Affichage par-dessus les autres applis (version GitHub uniquement) : faire passer l'écran de blocage devant l'appli bloquée.
+- Notifications : les alertes du groupe, et la notification permanente du service dans la version GitHub.
 - Internet : uniquement pour le mode groupe.
 
 ## Contact
