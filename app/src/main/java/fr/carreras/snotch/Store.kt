@@ -1,4 +1,4 @@
-package fr.carreras.tempusfugit
+package fr.carreras.snotch
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -10,7 +10,7 @@ import java.util.Locale
 /** Tous les réglages de l'appli, rangés dans un seul SharedPreferences. */
 class Store(context: Context) {
     private val p: SharedPreferences =
-        context.applicationContext.getSharedPreferences("tempusfugit", Context.MODE_PRIVATE)
+        context.applicationContext.getSharedPreferences("snotch", Context.MODE_PRIVATE)
 
     // --- applis bloquées ---
     var blocked: Set<String>

@@ -1,4 +1,4 @@
-package fr.carreras.tempusfugit
+package fr.carreras.snotch
 
 import android.app.Activity
 import android.app.AlertDialog

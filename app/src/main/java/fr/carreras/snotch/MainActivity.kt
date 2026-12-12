@@ -1,4 +1,4 @@
-package fr.carreras.tempusfugit
+package fr.carreras.snotch
 
 import android.Manifest
 import android.app.Activity

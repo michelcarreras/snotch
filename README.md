@@ -21,6 +21,8 @@ Deux variantes, construites à partir du même code :
 
 Les deux variantes ne sont pas signées avec la même clé : pour passer de l'une à l'autre, il faut désinstaller Snotch d'abord (les réglages sont perdus).
 
+L'identifiant de l'appli est `fr.carreras.snotch` depuis le passage au nom Snotch. Un ancien APK « TP Tempus Fugit » (`fr.carreras.tempusfugit`) ne se met pas à jour vers Snotch : le désinstaller, puis installer `snotch.apk`.
+
 Au premier lancement, l'appli liste ce qu'il faut autoriser :
 
 1. **Accès aux données d'utilisation**, pour savoir quelle appli est ouverte et mesurer le temps passé.

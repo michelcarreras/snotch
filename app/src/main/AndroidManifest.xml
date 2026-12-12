@@ -51,7 +51,7 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:launchMode="singleTask"
-            android:taskAffinity="fr.carreras.tempusfugit.block"
+            android:taskAffinity="fr.carreras.snotch.block"
             android:theme="@style/Snotch.Block" />
 
         <service

@@ -46,8 +46,6 @@ jobs:
         run: |
           cp app/build/outputs/apk/github/release/app-github-release.apk snotch.apk
           cp app/build/outputs/bundle/playRelease/app-play-release.aab snotch-play.aab
-          # ancien nom, encore cherché par les APK installés avant le passage à Snotch
-          cp snotch.apk tp-tempus-fugit.apk
           # numéro de version lu par l'appli pour savoir s'il faut se mettre à jour
           grep -oP '^\s*versionCode = \K\d+' app/build.gradle.kts > version.txt
           echo "versionCode $(cat version.txt)"
@@ -70,7 +68,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest snotch.apk tp-tempus-fugit.apk version.txt \
+          gh release create latest snotch.apk version.txt \
             --title "Snotch $(cat version.txt) (build ${{ github.run_number }})" \
             --notes "APK compilé automatiquement depuis ${{ github.sha }}." \
             --latest

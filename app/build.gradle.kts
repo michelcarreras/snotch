@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "fr.carreras.tempusfugit"
+    namespace = "fr.carreras.snotch"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "fr.carreras.tempusfugit"
+        applicationId = "fr.carreras.snotch"
         minSdk = 26
         targetSdk = 36
         // À augmenter à chaque version publiée (le Play Store refuse un versionCode déjà envoyé).
