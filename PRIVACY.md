@@ -30,4 +30,4 @@ Quand tu quittes le groupe, l'appli demande au serveur de te retirer. Pour une s
 
 ## Contact
 
-Questions ou demandes : https://github.com/michelcarreras/tp-tempus-fugit/issues
+Questions ou demandes : https://github.com/michelcarreras/snotch/issues

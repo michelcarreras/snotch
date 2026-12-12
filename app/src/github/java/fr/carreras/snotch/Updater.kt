@@ -22,7 +22,7 @@ import java.util.concurrent.Executors
  */
 object Updater {
 
-    private const val BASE = "https://github.com/michelcarreras/tp-tempus-fugit/releases/download/latest/"
+    private const val BASE = "https://github.com/michelcarreras/snotch/releases/download/latest/"
     const val EVERY = 6 * 60 * 60_000L
 
     private val io = Executors.newSingleThreadExecutor()

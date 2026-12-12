@@ -54,7 +54,7 @@ Un push sans changement de `versionCode` reconstruit l'appli mais ne déclenche 
 - Variante `play` : `./gradlew bundlePlayRelease` produit l'AAB à envoyer.
 - L'AAB est signé avec la clé d'upload, jamais versionnée. GitHub Actions la lit dans deux secrets du dépôt (*Settings → Secrets and variables → Actions*) : `UPLOAD_KEYSTORE_BASE64` (le fichier `.jks` encodé en base64) et `UPLOAD_KEYSTORE_PASSWORD`. Google re-signe ensuite l'appli avec sa propre clé (Play App Signing).
 - Textes, icône 512 px et bannière 1024 × 500 de la fiche : `fastlane/metadata/android/`.
-- Politique de confidentialité : `PRIVACY.md`, à donner sous la forme https://github.com/michelcarreras/tp-tempus-fugit/blob/main/PRIVACY.md.
+- Politique de confidentialité : `PRIVACY.md`, à donner sous la forme https://github.com/michelcarreras/snotch/blob/main/PRIVACY.md.
 - Captures d'écran à ajouter dans `fastlane/metadata/android/fr-FR/images/phoneScreenshots/` (au moins deux).
 
 ## Mode groupe : le serveur
