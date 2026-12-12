@@ -23,16 +23,23 @@ Les deux variantes ne sont pas signées avec la même clé : pour passer de l'un
 
 L'identifiant de l'appli est `fr.carreras.snotch` depuis le passage au nom Snotch. Un ancien APK « TP Tempus Fugit » (`fr.carreras.tempusfugit`) ne se met pas à jour vers Snotch : le désinstaller, puis installer `snotch.apk`.
 
-Au premier lancement, l'appli liste ce qu'il faut autoriser :
+Au premier lancement, l'appli liste ce qu'il faut autoriser. Ce n'est pas la même chose selon la variante.
+
+**Play Store** (deux autorisations) :
+
+1. **Accès aux données d'utilisation**, pour mesurer le temps passé.
+2. **Service d'accessibilité**, pour voir quelle appli s'ouvre et afficher l'écran de blocage. L'appli explique d'abord ce qu'il fait et demande l'accord, comme Google l'exige. Le service ne reçoit que les changements de fenêtre, sans accès au contenu de l'écran.
+
+Les notifications ne sont demandées qu'en rejoignant un groupe, pour ses alertes.
+
+**GitHub** (quatre autorisations) :
 
 1. **Accès aux données d'utilisation**, pour savoir quelle appli est ouverte et mesurer le temps passé.
 2. **Affichage par-dessus les autres applis**, pour faire passer l'écran de blocage devant.
-3. **Installation d'applis**, pour les mises à jour automatiques (variante GitHub seulement).
-4. **Batterie sans restriction**, pour que le téléphone ne coupe pas Snotch (utile sur realme, OPPO, Xiaomi…). La variante Play Store ouvre la liste des optimisations de batterie, où il faut chercher l'appli : Google limite la demande directe.
+3. **Installation d'applis**, pour les mises à jour automatiques.
+4. **Batterie sans restriction**, pour que le téléphone ne coupe pas Snotch (utile sur realme, OPPO, Xiaomi…).
 
-Snotch n'utilise pas de service d'accessibilité : Play Protect bloque l'installation hors Play Store des applis qui en déclarent un.
-
-Une notification discrète « Snotch surveille tes applis » reste affichée : Android l'exige pour qu'un service tourne en arrière-plan. On peut la masquer dans les réglages de notification de l'appli.
+La variante GitHub n'utilise pas le service d'accessibilité : installée par APK, Android grise cette option (« paramètres restreints ») et Play Protect peut bloquer l'installation. Elle affiche une notification discrète « Snotch surveille tes applis », exigée par Android pour son service de premier plan. On peut la masquer dans les réglages de notification de l'appli.
 
 ## Mises à jour
 
@@ -82,7 +89,10 @@ La variante GitHub est signée avec la clé `app/snotch.keystore` (mot de passe 
 
 ## Organisation du code
 
-- `BlockService.kt` : service de premier plan. Écran allumé, il regarde chaque seconde l'appli au premier plan et lance l'écran de blocage ; écran éteint, il s'arrête. Synchronise le groupe toutes les 5 min.
+- `Watcher.kt` : logique commune. Reçoit l'appli au premier plan, lance l'écran de blocage si une règle s'applique, revérifie toutes les 15 s et synchronise le groupe toutes les 5 min.
+- `Guard.kt` : autorisations à demander et démarrage de la surveillance, une version par variante.
+- `BlockService.kt` (GitHub) : service de premier plan qui lit chaque seconde l'appli au premier plan dans les données d'utilisation ; écran éteint, il s'arrête.
+- `WatchService.kt` (Play Store) : service d'accessibilité limité aux changements de fenêtre, sans accès au contenu ; écran éteint, il ne revérifie plus.
 - `Updater.kt` : mise à jour automatique depuis la release GitHub (`app/src/github/`). La variante Play Store a sa propre version vide (`app/src/play/`).
 - `Rules.kt` : décide si une appli doit être bloquée (concentration, plage, temps épuisé, passe de 5 min).
 - `Usage.kt` : temps passé par appli depuis minuit, à partir des événements d'utilisation d'Android.

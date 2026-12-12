@@ -1,0 +1,2 @@
+Version Play Store : le blocage passe par le service d'accessibilité, deux autorisations seulement.
+Alertes du groupe : la permission de notification est demandée en rejoignant un groupe.
