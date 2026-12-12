@@ -21,7 +21,7 @@ jobs:
           java-version: 17
 
       # Le SDK Android est déjà présent sur les machines ubuntu de GitHub.
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@v6
 
       # Clé d'upload Play Store, si les secrets sont définis (sinon l'AAB sort non signé).
       - name: Clé d'upload
