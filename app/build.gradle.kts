@@ -19,7 +19,7 @@ android {
     signingConfigs {
         // Clé fixe versionnée, pour la variante GitHub : chaque nouvel APK s'installe par-dessus l'ancien.
         create("release") {
-            storeFile = file("tempusfugit.keystore")
+            storeFile = file("snotch.keystore")
             storePassword = "snotch"
             keyAlias = "snotch"
             keyPassword = "snotch"

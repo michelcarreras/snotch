@@ -122,7 +122,7 @@ object Group {
         val icon = ctx.resources.getIdentifier("ic_notif", "drawable", ctx.packageName)
         val n = Notification.Builder(ctx, "group")
             .setSmallIcon(icon)
-            .setContentTitle("TP Tempus Fugit")
+            .setContentTitle("Snotch")
             .setContentText(text)
             .setAutoCancel(true)
             .setContentIntent(

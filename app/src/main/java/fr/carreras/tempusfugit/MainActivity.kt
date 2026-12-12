@@ -44,7 +44,7 @@ class MainActivity : Activity() {
 
     private fun render() {
         val col = page()
-        col.title("TP Tempus Fugit")
+        col.title("Snotch")
 
         setup(col)
         if (!Usage.hasPermission(this)) return
@@ -165,11 +165,11 @@ class MainActivity : Activity() {
             "Autoriser l'affichage", Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkgUri())
         )
         if (!installOk) step(
-            "Installation d'applis : pour que TP Tempus Fugit se mette à jour tout seul.",
+            "Installation d'applis : pour que Snotch se mette à jour tout seul.",
             "Autoriser les mises à jour", Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, pkgUri())
         )
         if (!batteryOk) step(
-            "Batterie sans restriction : sinon le téléphone peut couper TP Tempus Fugit en arrière-plan.",
+            "Batterie sans restriction : sinon le téléphone peut couper Snotch en arrière-plan.",
             "Retirer la restriction",
             if (Updater.DIRECT_BATTERY_REQUEST) Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkgUri())
             else Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)

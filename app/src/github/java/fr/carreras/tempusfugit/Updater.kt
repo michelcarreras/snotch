@@ -17,7 +17,7 @@ import java.util.concurrent.Executors
 
 /**
  * Mise à jour automatique depuis la release "latest" du dépôt GitHub.
- * La première fois, Android demande une confirmation ; ensuite, TP Tempus Fugit étant devenu
+ * La première fois, Android demande une confirmation ; ensuite, Snotch étant devenu
  * l'installateur de sa propre appli, les mises à jour passent sans rien demander (Android 12+).
  */
 object Updater {
@@ -70,11 +70,11 @@ object Updater {
         val remote = get(BASE + "version.txt").toString(Charsets.UTF_8).trim().toLongOrNull()
             ?: return "Version en ligne illisible."
         val local = installedVersion(ctx)
-        if (remote <= local) return "TP Tempus Fugit est à jour (version $local)."
+        if (remote <= local) return "Snotch est à jour (version $local)."
         if (!canInstall(ctx)) {
-            return "Version $remote disponible. Autorise TP Tempus Fugit à installer des applis pour la recevoir."
+            return "Version $remote disponible. Autorise Snotch à installer des applis pour la recevoir."
         }
-        val apk = get(BASE + "tp-tempus-fugit.apk")
+        val apk = get(BASE + "snotch.apk")
         install(ctx, apk)
         return if (interactive) "Installation de la version $remote…" else ""
     }
@@ -86,7 +86,7 @@ object Updater {
             c.connectTimeout = 15_000
             c.readTimeout = 60_000
             c.instanceFollowRedirects = false
-            c.setRequestProperty("User-Agent", "TP Tempus Fugit")
+            c.setRequestProperty("User-Agent", "Snotch")
             try {
                 val code = c.responseCode
                 if (code in 300..399) {
@@ -111,7 +111,7 @@ object Updater {
         }
         val id = installer.createSession(params)
         installer.openSession(id).use { session ->
-            session.openWrite("tp-tempus-fugit.apk", 0, apk.size.toLong()).use { out ->
+            session.openWrite("snotch.apk", 0, apk.size.toLong()).use { out ->
                 out.write(apk)
                 session.fsync(out)
             }
@@ -148,7 +148,7 @@ class InstallReceiver : BroadcastReceiver() {
         nm.notify(
             2, Notification.Builder(ctx, "update")
                 .setSmallIcon(ctx.resources.getIdentifier("ic_notif", "drawable", ctx.packageName))
-                .setContentTitle("Mise à jour de TP Tempus Fugit prête")
+                .setContentTitle("Mise à jour de Snotch prête")
                 .setContentText("Touche pour l'installer.")
                 .setContentIntent(pi)
                 .setAutoCancel(true)

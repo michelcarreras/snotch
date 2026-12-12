@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "TP Tempus Fugit"
+rootProject.name = "Snotch"
 include(":app")
