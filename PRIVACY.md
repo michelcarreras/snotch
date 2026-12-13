@@ -1,6 +1,6 @@
 # Politique de confidentialité de Snotch
 
-Dernière mise à jour : 2 décembre 2026 (version 1.2.0). Éditeur : byMdS.
+Dernière mise à jour : 13 décembre 2026 (version 1.2.1). Éditeur : byMdS.
 
 ## Ce qui reste sur le téléphone
 
@@ -19,7 +19,9 @@ Le mode groupe est facultatif. Si tu rejoins ou crées un groupe, l'appli envoie
 
 Le serveur renvoie ces mêmes informations aux autres membres du groupe. Ce serveur n'appartient pas à l'éditeur : c'est celui de la personne qui a installé le groupe. Comme pour tout site web, il voit aussi ton adresse IP.
 
-Quand tu quittes le groupe, l'appli demande au serveur de te retirer. Pour une suppression complète des données d'un groupe, adresse-toi à la personne qui gère le serveur.
+Avant de créer ou de rejoindre un groupe, l'appli liste ces informations et demande ton accord.
+
+Quand tu quittes le groupe, l'appli demande au serveur de te retirer : ton prénom, tes temps et tes lignes d'activité sont effacés (si le serveur est à jour). S'il ne répond pas, l'appli te le dit ; si tu quittes quand même, ces données restent sur le serveur. Après un code de groupe erroné, le serveur garde pendant une heure une empreinte de ton adresse IP pour limiter les essais. Pour une suppression complète des données d'un groupe, adresse-toi à la personne qui gère le serveur.
 
 ## Service d'accessibilité
 
@@ -27,7 +29,7 @@ La version distribuée sur Google Play utilise l'API AccessibilityService d'Andr
 
 - Le service reçoit uniquement les changements de fenêtre et n'en garde que le nom de l'appli (par exemple `com.instagram.android`).
 - Il n'a pas accès au contenu de l'écran (`canRetrieveWindowContent` désactivé) : il ne lit ni texte, ni saisie, ni messages, ni mots de passe.
-- Ce nom d'appli reste sur le téléphone. Il n'est ni enregistré, ni envoyé, ni partagé.
+- Ce nom d'appli reste sur le téléphone, sauf en mode groupe : quand tu forces un blocage, le nom de l'appli bloquée est envoyé au serveur du groupe, qui le montre aux autres membres.
 - L'appli explique cet usage et demande l'accord de l'utilisateur avant d'ouvrir les réglages d'accessibilité. Le service se désactive à tout moment dans Réglages > Accessibilité, et l'appli ne bloque jamais sa désinstallation.
 
 ## Autorisations

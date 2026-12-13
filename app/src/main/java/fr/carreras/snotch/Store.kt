@@ -9,12 +9,13 @@ import java.util.Locale
 
 /** Tous les réglages de l'appli, rangés dans un seul SharedPreferences. */
 class Store(context: Context) {
-    private val p: SharedPreferences =
-        context.applicationContext.getSharedPreferences("snotch", Context.MODE_PRIVATE)
+    private val app: Context = context.applicationContext
+    private val p: SharedPreferences = app.getSharedPreferences("snotch", Context.MODE_PRIVATE)
 
     // --- applis bloquées ---
     var blocked: Set<String>
-        get() = p.getStringSet("blocked", emptySet())!!.toSet()
+        // Les Réglages sont écartés même s'ils avaient été cochés avec une ancienne version.
+        get() = p.getStringSet("blocked", emptySet())!!.toSet() - Apps.settings(app)
         set(v) = p.edit().putStringSet("blocked", v).apply()
 
     // --- limite quotidienne (minutes cumulées sur les applis bloquées) ---

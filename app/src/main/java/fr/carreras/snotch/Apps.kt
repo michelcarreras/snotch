@@ -3,6 +3,7 @@ package fr.carreras.snotch
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Drawable
+import android.provider.Settings
 
 object Apps {
     class Info(val pkg: String, val label: String, val icon: Drawable?)
@@ -17,14 +18,27 @@ object Apps {
     fun icon(ctx: Context, pkg: String): Drawable? =
         try { ctx.packageManager.getApplicationIcon(pkg) } catch (_: Exception) { null }
 
-    /** Applis qui ont une icône dans le tiroir, sauf Snotch. Triées par nom. */
+    @Volatile private var settingsCache: Set<String>? = null
+
+    /**
+     * Les Réglages ne se bloquent jamais : c'est par là qu'on désactive ou désinstalle Snotch
+     * (exigence de Google pour le service d'accessibilité).
+     */
+    fun settings(ctx: Context): Set<String> = settingsCache ?: (
+        setOf("com.android.settings") + listOfNotNull(
+            ctx.packageManager.resolveActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), 0)
+                ?.activityInfo?.packageName
+        )
+    ).also { settingsCache = it }
+
+    /** Applis qui ont une icône dans le tiroir, sauf Snotch et les Réglages. Triées par nom. */
     fun launchable(ctx: Context): List<Info> {
         val pm = ctx.packageManager
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         return pm.queryIntentActivities(intent, 0)
             .map { it.activityInfo.packageName }
             .distinct()
-            .filter { it != ctx.packageName }
+            .filter { it != ctx.packageName && it !in settings(ctx) }
             .map { Info(it, label(ctx, it), null) }
             .sortedBy { it.label.lowercase() }
     }

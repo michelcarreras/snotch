@@ -57,7 +57,8 @@ object Guard {
         "Snotch utilise le service d'accessibilité d'Android pour une seule chose : " +
             "savoir quelle appli vient de s'ouvrir, afin d'afficher l'écran de blocage quand une de tes règles s'applique.\n\n" +
             "Le service lit uniquement le nom de l'appli au premier plan. Il ne lit pas le contenu de l'écran, " +
-            "ni ce que tu tapes, ni tes messages. Rien de ce qu'il voit ne quitte ton téléphone.\n\n" +
+            "ni ce que tu tapes, ni tes messages. Ce nom reste sur ton téléphone, sauf en mode groupe : " +
+            "si tu forces un blocage, le nom de l'appli est envoyé au serveur de ton groupe.\n\n" +
             "Dans les réglages qui vont s'ouvrir, touche Snotch (parfois sous « Applis installées » " +
             "ou « Services téléchargés ») puis active-le.\n\n" +
             "Tu pourras le désactiver à tout moment au même endroit : le blocage s'arrêtera alors."

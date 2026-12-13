@@ -70,7 +70,7 @@ Le groupe passe par un petit serveur PHP, un seul fichier : `server/api.php`. Il
 
 1. Copier le dossier `server/` sur l'hébergement, par exemple dans `www/snotch/`.
 2. C'est tout : sans configuration, il crée une base SQLite dans `server/data/`, protégée par le `.htaccess`. Pour utiliser MySQL à la place, copier `config.sample.php` en `config.php` et remplir les accès.
-3. Dans l'appli, écran Groupe, indiquer l'adresse complète, par exemple `https://carreras.fr/snotch/api.php`.
+3. Dans l'appli, écran Groupe, indiquer l'adresse complète, par exemple `https://carreras.fr/snotch/api.php`. L'adresse doit être en `https`. Après une mise à jour de l'appli, renvoyer aussi `api.php` sur l'hébergement s'il a changé.
 
 L'adresse doit être en **https** : Android refuse le http simple.
 
@@ -85,7 +85,9 @@ Android Studio, ou en ligne de commande avec le SDK Android installé :
 ./gradlew bundlePlayRelease       # AAB pour le Play Store
 ```
 
-La variante GitHub est signée avec la clé `app/snotch.keystore` (mot de passe `snotch`), versionnée exprès pour que chaque nouvelle version s'installe par-dessus la précédente. C'est une clé de dépannage, pas une clé de publication sur le Play Store. Elle ne sert pas pour le Play Store.
+La variante GitHub est signée par défaut avec la clé `app/snotch.keystore` (mot de passe `snotch`). Elle est dans un dépôt public : n'importe qui peut signer un APK qu'Android acceptera comme mise à jour. Elle ne sert pas pour le Play Store.
+
+Pour passer à une clé privée, la créer avec `keytool -genkeypair -keystore apk.jks -alias snotch -keyalg RSA -keysize 4096 -validity 10000`, puis ajouter les secrets `APK_KEYSTORE_BASE64` (le fichier encodé en base64) et `APK_KEYSTORE_PASSWORD`. Attention : les téléphones déjà équipés devront désinstaller Snotch puis réinstaller le nouvel APK.
 
 ## Organisation du code
 

@@ -17,6 +17,6 @@ Two permissions to grant on first launch:
 • usage access, to measure the time spent in each app;
 • accessibility service, to know which app has just opened and show the block screen.
 
-Accessibility service use: Snotch uses it only to detect the app in the foreground and block the ones you picked. It reads only that app's name, never screen content, what you type or your messages, and nothing it sees leaves the phone. The app explains this and asks for your consent before opening the settings. You can turn it off at any time in Settings > Accessibility > Snotch, or uninstall the app: Snotch never prevents it.
+Accessibility service use: Snotch uses it only to detect the app in the foreground and block the ones you picked. It reads only that app's name, never screen content, what you type or your messages, and that name stays on the phone, except in group mode: if you force a block, it is sent to your group's server. The app explains this and asks for your consent before opening the settings. You can turn it off at any time in Settings > Accessibility > Snotch, or uninstall the app: Snotch never prevents it.
 
 No ads, no trackers, no account.

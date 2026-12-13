@@ -12,12 +12,14 @@ import android.view.Gravity
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import org.json.JSONObject
 
 class MainActivity : Activity() {
 
     companion object {
         @Volatile var visible = false
+        private const val PRIVACY_URL = "https://github.com/michelcarreras/snotch/blob/main/PRIVACY.md"
     }
 
     private lateinit var store: Store
@@ -46,7 +48,10 @@ class MainActivity : Activity() {
         col.title("Snotch")
 
         setup(col)
-        if (!Usage.hasPermission(this)) return
+        if (!Usage.hasPermission(this)) {
+            privacyLink(col)
+            return
+        }
 
         // --- temps restant ---
         val b = Rules.budget(this, store, fresh = true)
@@ -128,6 +133,14 @@ class MainActivity : Activity() {
         if (Updater.ENABLED) col.wideButton("Vérifier maintenant", top = 8) {
             info.text = "Vérification…"
             Updater.check(this, interactive = true) { msg -> info.text = msg }
+        }
+        privacyLink(col)
+    }
+
+    private fun privacyLink(col: LinearLayout) {
+        col.wideButton("Politique de confidentialité", top = 8) {
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_URL))) }
+                .onFailure { Toast.makeText(this, PRIVACY_URL, Toast.LENGTH_LONG).show() }
         }
     }
 
