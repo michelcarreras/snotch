@@ -69,7 +69,7 @@ $in = json_decode(file_get_contents('php://input'), true);
 if (!is_array($in)) fail('JSON attendu');
 $action = $in['action'] ?? '';
 
-// Codes erronés : 10 essais par heure et par adresse. Seule une empreinte est gardée, une heure.
+// Codes erronés : 30 essais par heure et par adresse. Seule une empreinte est gardée, une heure.
 $who = hash('sha256', $_SERVER['REMOTE_ADDR'] ?? '');
 $db->prepare('DELETE FROM sn_fails WHERE failed_at < ?')->execute([time() - 3600]);
 
@@ -134,7 +134,7 @@ switch ($action) {
         $code = strtoupper(clean((string)($in['code'] ?? ''), 8));
         $f = $db->prepare('SELECT COUNT(*) FROM sn_fails WHERE who = ?');
         $f->execute([$who]);
-        if ((int)$f->fetchColumn() >= 10) fail('Trop d\'essais, réessaie dans une heure', 429);
+        if ((int)$f->fetchColumn() >= 30) fail('Trop d\'essais, réessaie dans une heure', 429);
         $g = $db->prepare('SELECT code FROM sn_groups WHERE code = ?');
         $g->execute([$code]);
         if (!$g->fetch()) {

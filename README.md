@@ -49,8 +49,8 @@ La variante Play Store ne contient pas ce code : ni téléchargement d'APK, ni p
 
 ## Publier une nouvelle version
 
-1. Dans `app/build.gradle.kts`, augmenter `versionCode` de 1 et changer `versionName` (par exemple `6` et `1.2.0`).
-2. Ajouter les notes de version dans `fastlane/metadata/android/fr-FR/changelogs/6.txt` (et `en-US`).
+1. Dans `app/build.gradle.kts`, augmenter `versionCode` de 1 et changer `versionName` (par exemple `7` et `1.2.1`).
+2. Ajouter les notes de version dans `fastlane/metadata/android/fr-FR/changelogs/7.txt` (et `en-US`).
 3. Pousser sur `main` : la release GitHub est mise à jour et les téléphones en variante GitHub se mettent à jour.
 4. Dans l'onglet *Actions* du dépôt, ouvrir le dernier build de `main` et télécharger `snotch-play-aab`. Dans la Play Console, créer une nouvelle version sur la piste voulue et y déposer le fichier `.aab`.
 
@@ -70,7 +70,7 @@ Le groupe passe par un petit serveur PHP, un seul fichier : `server/api.php`. Il
 
 1. Copier le dossier `server/` sur l'hébergement, par exemple dans `www/snotch/`.
 2. C'est tout : sans configuration, il crée une base SQLite dans `server/data/`, protégée par le `.htaccess`. Pour utiliser MySQL à la place, copier `config.sample.php` en `config.php` et remplir les accès.
-3. Dans l'appli, écran Groupe, indiquer l'adresse complète, par exemple `https://carreras.fr/snotch/api.php`. L'adresse doit être en `https`. Après une mise à jour de l'appli, renvoyer aussi `api.php` sur l'hébergement s'il a changé.
+3. Dans l'appli, écran Groupe, indiquer l'adresse complète, par exemple `https://carreras.fr/snotch/api.php`. Après une mise à jour de l'appli, renvoyer aussi `api.php` sur l'hébergement s'il a changé.
 
 L'adresse doit être en **https** : Android refuse le http simple.
 

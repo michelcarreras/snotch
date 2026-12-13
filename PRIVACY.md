@@ -21,7 +21,7 @@ Le serveur renvoie ces mêmes informations aux autres membres du groupe. Ce serv
 
 Avant de créer ou de rejoindre un groupe, l'appli liste ces informations et demande ton accord.
 
-Quand tu quittes le groupe, l'appli demande au serveur de te retirer : ton prénom, tes temps et tes lignes d'activité sont effacés (si le serveur est à jour). S'il ne répond pas, l'appli te le dit ; si tu quittes quand même, ces données restent sur le serveur. Après un code de groupe erroné, le serveur garde pendant une heure une empreinte de ton adresse IP pour limiter les essais. Pour une suppression complète des données d'un groupe, adresse-toi à la personne qui gère le serveur.
+Quand tu quittes le groupe, l'appli demande au serveur de te retirer : ton prénom, tes temps et tes lignes d'activité sont effacés (si le serveur est à jour). S'il ne répond pas, l'appli te le dit ; si tu quittes quand même, ces données restent sur le serveur. Après un code de groupe erroné, le serveur garde une empreinte de ton adresse IP pour limiter les essais ; elle est effacée à la première requête reçue passé une heure. Pour une suppression complète des données d'un groupe, adresse-toi à la personne qui gère le serveur.
 
 ## Service d'accessibilité
 
