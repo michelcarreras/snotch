@@ -12,17 +12,19 @@ android {
         minSdk = 26
         targetSdk = 36
         // À augmenter à chaque version publiée (le Play Store refuse un versionCode déjà envoyé).
-        versionCode = 6
-        versionName = "1.2.0"
+        versionCode = 7
+        versionName = "1.2.1"
     }
 
     signingConfigs {
-        // Clé fixe versionnée, pour la variante GitHub : chaque nouvel APK s'installe par-dessus l'ancien.
+        // Variante GitHub. Sans secrets, on garde la clé versionnée (publique, donc peu sûre).
+        // Les secrets APK_KEYSTORE_BASE64 et APK_KEYSTORE_PASSWORD la remplacent (voir README).
         create("release") {
-            storeFile = file("snotch.keystore")
-            storePassword = "snotch"
+            val own = System.getenv("APK_KEYSTORE_FILE")
+            storeFile = file(own ?: "snotch.keystore")
+            storePassword = if (own != null) System.getenv("APK_KEYSTORE_PASSWORD") else "snotch"
             keyAlias = "snotch"
-            keyPassword = "snotch"
+            keyPassword = storePassword
         }
         // Clé d'upload du Play Store : jamais dans le dépôt. GitHub Actions la fournit
         // à partir des secrets UPLOAD_KEYSTORE_BASE64 et UPLOAD_KEYSTORE_PASSWORD.

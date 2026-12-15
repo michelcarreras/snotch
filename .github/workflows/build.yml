@@ -38,6 +38,18 @@ jobs:
             echo "Pas de secret UPLOAD_KEYSTORE_BASE64 : AAB non signé."
           fi
 
+      # Clé privée de la variante GitHub, si les secrets sont définis (sinon la clé versionnée).
+      - name: Clé de l'APK GitHub
+        env:
+          APK_KEYSTORE_BASE64: ${{ secrets.APK_KEYSTORE_BASE64 }}
+          APK_KEYSTORE_PASSWORD: ${{ secrets.APK_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$APK_KEYSTORE_BASE64" ]; then
+            echo "$APK_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/apk.jks"
+            echo "APK_KEYSTORE_FILE=$RUNNER_TEMP/apk.jks" >> "$GITHUB_ENV"
+            echo "APK_KEYSTORE_PASSWORD=$APK_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          fi
+
       # APK GitHub (release ci-dessous) et AAB pour le Play Store.
       - name: Compiler
         run: ./gradlew assembleGithubRelease bundlePlayRelease --stacktrace

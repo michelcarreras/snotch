@@ -57,6 +57,7 @@ $db->exec('CREATE TABLE IF NOT EXISTS sn_usage (
 $db->exec('CREATE TABLE IF NOT EXISTS sn_events (
     id VARCHAR(12) PRIMARY KEY, group_code VARCHAR(8) NOT NULL, member_id VARCHAR(12) NOT NULL,
     name VARCHAR(40) NOT NULL, text VARCHAR(160) NOT NULL, created_at INT NOT NULL)');
+$db->exec('CREATE TABLE IF NOT EXISTS sn_fails (who VARCHAR(64) NOT NULL, failed_at INT NOT NULL)');
 
 // Ouvert dans un navigateur : simple test que PHP et la base fonctionnent.
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -67,6 +68,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $in = json_decode(file_get_contents('php://input'), true);
 if (!is_array($in)) fail('JSON attendu');
 $action = $in['action'] ?? '';
+
+// Codes erronés : 30 essais par heure et par adresse. Seule une empreinte est gardée, une heure.
+$who = hash('sha256', $_SERVER['REMOTE_ADDR'] ?? '');
+$db->prepare('DELETE FROM sn_fails WHERE failed_at < ?')->execute([time() - 3600]);
 
 function member(PDO $db, array $in): array {
     $st = $db->prepare('SELECT * FROM sn_members WHERE token = ?');
@@ -127,9 +132,15 @@ switch ($action) {
         $name = clean((string)($in['name'] ?? ''), 40);
         if ($name === '') fail('Prénom manquant');
         $code = strtoupper(clean((string)($in['code'] ?? ''), 8));
+        $f = $db->prepare('SELECT COUNT(*) FROM sn_fails WHERE who = ?');
+        $f->execute([$who]);
+        if ((int)$f->fetchColumn() >= 30) fail('Trop d\'essais, réessaie dans une heure', 429);
         $g = $db->prepare('SELECT code FROM sn_groups WHERE code = ?');
         $g->execute([$code]);
-        if (!$g->fetch()) fail('Aucun groupe avec ce code', 404);
+        if (!$g->fetch()) {
+            $db->prepare('INSERT INTO sn_fails (who, failed_at) VALUES (?, ?)')->execute([$who, time()]);
+            fail('Aucun groupe avec ce code', 404);
+        }
         $m = addMember($db, $code, $name);
         out(status($db, $m, $day) + ['token' => $m['token']]);
 
@@ -152,7 +163,9 @@ switch ($action) {
 
     case 'leave':
         $m = member($db, $in);
-        event($db, $m, 'a quitté le groupe');
+        // Le prénom disparaît aussi de l'historique d'activité.
+        $db->prepare('DELETE FROM sn_events WHERE member_id = ?')->execute([$m['id']]);
+        event($db, ['name' => 'Un membre'] + $m, 'a quitté le groupe');
         $db->prepare('DELETE FROM sn_members WHERE token = ?')->execute([$m['token']]);
         $db->prepare('DELETE FROM sn_usage WHERE member_id = ?')->execute([$m['id']]);
         out(['ok' => true]);

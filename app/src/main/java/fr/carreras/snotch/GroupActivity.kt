@@ -55,7 +55,7 @@ class GroupActivity : Activity() {
             val body = JSONObject().put("action", "create").put("name", store.myName)
                 .put("group_name", gName.text.toString().ifBlank { "Mon groupe" })
                 .put("limit_min", limit)
-            joinWith(body)
+            askConsent { joinWith(body) }
         }
 
         col.label("Rejoindre un groupe")
@@ -64,16 +64,36 @@ class GroupActivity : Activity() {
             if (!saveIdentity(server.text.toString(), name.text.toString())) return@wideButton
             val c = code.text.toString().trim().uppercase()
             if (c.length < 4) { toast("Entre le code donné par un membre du groupe."); return@wideButton }
-            joinWith(JSONObject().put("action", "join").put("name", store.myName).put("code", c))
+            askConsent { joinWith(JSONObject().put("action", "join").put("name", store.myName).put("code", c)) }
         }
     }
 
     private fun saveIdentity(server: String, name: String): Boolean {
-        if (!server.trim().startsWith("http")) { toast("Indique l'adresse du serveur."); return false }
+        if (!server.trim().startsWith("https://", ignoreCase = true)) {
+            toast("L'adresse du serveur doit commencer par https://")
+            return false
+        }
         if (name.isBlank()) { toast("Indique ton prénom."); return false }
         store.serverUrl = server
         store.myName = name
         return true
+    }
+
+    /** Dit ce qui va partir vers le serveur, avant le premier envoi. */
+    private fun askConsent(accepted: () -> Unit) {
+        AlertDialog.Builder(this)
+            .setTitle("Ce que le groupe recevra")
+            .setMessage(
+                "Snotch enverra au serveur que tu as indiqué :\n\n" +
+                    "• ton prénom, et le nom du groupe et le temps commun si tu le crées ;\n" +
+                    "• le nombre de minutes passées chaque jour sur tes applis bloquées ;\n" +
+                    "• le nom de l'appli quand tu forces un blocage.\n\n" +
+                    "L'envoi continue en arrière-plan tant que tu restes dans le groupe. " +
+                    "Les autres membres et la personne qui gère le serveur voient ces informations."
+            )
+            .setPositiveButton("Accepter") { _, _ -> accepted() }
+            .setNegativeButton("Refuser", null)
+            .show()
     }
 
     private fun joinWith(body: JSONObject) {
@@ -170,15 +190,34 @@ class GroupActivity : Activity() {
         col.wideButton("Quitter le groupe", top = 10) {
             AlertDialog.Builder(this)
                 .setMessage("Quitter ce groupe ? Tu reviendras à ta limite perso.")
-                .setPositiveButton("Quitter") { _, _ ->
-                    val token = store.groupToken
-                    Group.async(store.serverUrl, JSONObject().put("action", "leave").put("token", token)) { _, _ -> }
-                    store.leaveGroup()
-                    render()
-                }
+                .setPositiveButton("Quitter") { _, _ -> leave() }
                 .setNegativeButton("Annuler", null)
                 .show()
         }
+    }
+
+    /** On n'oublie le groupe que si le serveur a bien retiré le membre, sauf choix contraire. */
+    private fun leave() {
+        if (busy) return
+        busy = true
+        val body = JSONObject().put("action", "leave").put("token", store.groupToken)
+        Group.async(store.serverUrl, body) { r, err ->
+            busy = false
+            if (r != null || err == NOT_A_MEMBER) {
+                forget()
+            } else if (!isFinishing && !isDestroyed) {
+                AlertDialog.Builder(this)
+                    .setMessage("Le serveur n'a pas répondu ($err). Si tu quittes quand même, tu resteras dans la liste du groupe.")
+                    .setPositiveButton("Quitter quand même") { _, _ -> forget() }
+                    .setNegativeButton("Annuler", null)
+                    .show()
+            }
+        }
+    }
+
+    private fun forget() {
+        store.leaveGroup()
+        if (!isFinishing && !isDestroyed) render()
     }
 
     private fun share(code: String) {
@@ -190,4 +229,9 @@ class GroupActivity : Activity() {
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+
+    companion object {
+        /** Message du serveur (api.php) quand le membre n'existe plus. */
+        private const val NOT_A_MEMBER = "Tu ne fais plus partie de ce groupe"
+    }
 }
