@@ -23,6 +23,12 @@ Avant de créer ou de rejoindre un groupe, l'appli liste ces informations et dem
 
 Quand tu quittes le groupe, l'appli demande au serveur de te retirer : ton prénom, tes temps et tes lignes d'activité sont effacés (si le serveur est à jour). S'il ne répond pas, l'appli te le dit ; si tu quittes quand même, ces données restent sur le serveur. Après un code de groupe erroné, le serveur garde une empreinte de ton adresse IP pour limiter les essais ; elle est effacée à la première requête reçue passé une heure. Pour une suppression complète des données d'un groupe, adresse-toi à la personne qui gère le serveur.
 
+## Supprimer tes données
+
+Dans l'appli : Groupe > Quitter le groupe. Ton prénom ou pseudo, tes temps et ton activité sont alors effacés du serveur du groupe, et ton prénom disparaît de l'historique. Tout le reste est stocké uniquement sur ton téléphone : désinstalle l'appli ou vide ses données dans les réglages Android pour l'effacer. L'éditeur ne détient aucune donnée de ton usage.
+
+Si tu n'as plus l'appli ou si le serveur n'a pas répondu, écris à contactsnotch@gmail.com en indiquant le nom du groupe et ton pseudo. Réponse sous 30 jours ; la demande est transmise à la personne qui gère le serveur.
+
 ## Service d'accessibilité
 
 La version distribuée sur Google Play utilise l'API AccessibilityService d'Android pour une seule fonction : détecter quelle appli passe au premier plan, afin d'afficher l'écran de blocage quand une règle choisie par l'utilisateur s'applique.
@@ -42,4 +48,4 @@ La version distribuée sur Google Play utilise l'API AccessibilityService d'Andr
 
 ## Contact
 
-Questions ou demandes : https://github.com/michelcarreras/snotch/issues
+Questions ou demandes : contactsnotch@gmail.com, ou https://github.com/michelcarreras/snotch/issues pour un signalement public.
