@@ -2,12 +2,32 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <!-- cadenas simplifié : anse + corps, avec une fente -->
-    <path android:fillColor="#00000000" android:strokeColor="#FFF4F1EA"
-        android:strokeWidth="6" android:strokeLineCap="round"
-        android:pathData="M42,52 L42,44 A12,12 0 0 1 66,44 L66,52" />
-    <path android:fillColor="#FFF4F1EA"
-        android:pathData="M34,52 L74,52 L74,78 L34,78 Z" />
-    <path android:fillColor="#FFE4572E"
-        android:pathData="M51,60 L57,60 L57,71 L51,71 Z" />
+    <!-- deux sabliers (l'un se vide, l'autre se remplit) reliés par deux flèches
+         qui tournent dans le sens des aiguilles d'une montre.
+         Dessiné sur une grille de 512, ramené dans la zone sûre de 66 dp. -->
+    <group android:translateX="20.72" android:translateY="20.72"
+        android:scaleX="0.13" android:scaleY="0.13">
+        <group android:pivotX="256" android:pivotY="256" android:scaleX="1.15" android:scaleY="1.15">
+            <group>
+                <clip-path android:pathData="M88,140 H200 C200,200 152,236 150,256 C152,276 200,312 200,372 H88 C88,312 136,276 138,256 C136,236 88,200 88,140 Z" />
+                <path android:fillColor="#FFF4F1EA" android:pathData="M84,180 h120 v80 h-120 Z M84,352 h120 v20 h-120 Z M141.5,250 h5 v102 h-5 Z" />
+            </group>
+            <path android:fillColor="#00000000" android:strokeColor="#FFF4F1EA" android:strokeWidth="9"
+                android:strokeLineJoin="round" android:pathData="M88,140 H200 C200,200 152,236 150,256 C152,276 200,312 200,372 H88 C88,312 136,276 138,256 C136,236 88,200 88,140 Z" />
+            <group>
+                <clip-path android:pathData="M312,140 H424 C424,200 376,236 374,256 C376,276 424,312 424,372 H312 C312,312 360,276 362,256 C360,236 312,200 312,140 Z" />
+                <path android:fillColor="#FFF4F1EA" android:pathData="M308,236 h120 v24 h-120 Z M308,300 h120 v72 h-120 Z M365.5,250 h5 v50 h-5 Z" />
+            </group>
+            <path android:fillColor="#00000000" android:strokeColor="#FFF4F1EA" android:strokeWidth="9"
+                android:strokeLineJoin="round" android:pathData="M312,140 H424 C424,200 376,236 374,256 C376,276 424,312 424,372 H312 C312,312 360,276 362,256 C360,236 312,200 312,140 Z" />
+        </group>
+        <path android:fillColor="#00000000" android:strokeColor="#FFF4F1EA" android:strokeWidth="10"
+            android:strokeLineCap="round" android:pathData="M141.4,86 A205,205 0 0 1 357.4,77.8" />
+        <path android:fillColor="#FFF4F1EA" android:strokeColor="#FFF4F1EA" android:strokeWidth="4"
+            android:strokeLineJoin="round" android:pathData="M370.6,86 L340.7,83.9 L357.5,59.1 Z" />
+        <path android:fillColor="#00000000" android:strokeColor="#FFF4F1EA" android:strokeWidth="10"
+            android:strokeLineCap="round" android:pathData="M370.6,426 A205,205 0 0 1 154.6,434.2" />
+        <path android:fillColor="#FFF4F1EA" android:strokeColor="#FFF4F1EA" android:strokeWidth="4"
+            android:strokeLineJoin="round" android:pathData="M141.4,426 L171.3,428.1 L154.5,452.9 Z" />
+    </group>
 </vector>
