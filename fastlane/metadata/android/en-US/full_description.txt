@@ -11,7 +11,7 @@ You can still open a blocked app: wait 15 seconds, then get 5 minutes of access.
 
 The home screen shows today's screen time, in total and per app.
 
-Group mode: a shared time allowance, the list of members with their screen time for the day, and a notification when someone gives in. Groups go through a small free PHP server, included in the repository, that you host yourself (shared hosting is enough). Without a server, everything else works offline.
+Group mode: a shared time allowance, the list of members with their screen time for the day, and a notification when someone gives in. All you need is a group name and a nickname: the server is provided (its PHP code is open source, in the repository). Without group mode, everything else works offline.
 
 Two permissions to grant on first launch:
 • usage access, to measure the time spent in each app;

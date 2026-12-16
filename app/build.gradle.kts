@@ -12,8 +12,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // À augmenter à chaque version publiée (le Play Store refuse un versionCode déjà envoyé).
-        versionCode = 7
-        versionName = "1.2.1"
+        versionCode = 8
+        versionName = "1.2.2"
     }
 
     signingConfigs {

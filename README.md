@@ -70,7 +70,7 @@ Le groupe passe par un petit serveur PHP, un seul fichier : `server/api.php`. Il
 
 1. Copier le dossier `server/` sur l'hébergement, par exemple dans `www/snotch/`.
 2. C'est tout : sans configuration, il crée une base SQLite dans `server/data/`, protégée par le `.htaccess`. Pour utiliser MySQL à la place, copier `config.sample.php` en `config.php` et remplir les accès.
-3. Dans l'appli, écran Groupe, indiquer l'adresse complète, par exemple `https://carreras.fr/snotch/api.php`. Après une mise à jour de l'appli, renvoyer aussi `api.php` sur l'hébergement s'il a changé.
+3. L'adresse du serveur est une constante de l'appli (`Store.SERVER_URL`, actuellement `https://tarkalys.com/snotch/api.php`) : les utilisateurs ne la saisissent pas. Pour un serveur à toi, change-la et recompile. Après une mise à jour de l'appli, renvoyer aussi `api.php` sur l'hébergement s'il a changé.
 
 L'adresse doit être en **https** : Android refuse le http simple.
 

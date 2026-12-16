@@ -1,0 +1,1 @@
+Group mode: the server is built in, no address to enter. Just a nickname and a group name or code.

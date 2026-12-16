@@ -6,28 +6,28 @@ Dernière mise à jour : 13 décembre 2026 (version 1.2.1). Éditeur : byMdS.
 
 Snotch lit les statistiques d'utilisation d'Android pour savoir quelle appli est ouverte et combien de temps tu y passes. Ces données, la liste des applis bloquées et tes règles restent sur ton téléphone. Elles ne sont envoyées nulle part, sauf ce qui est décrit plus bas pour le mode groupe.
 
-L'appli ne contient ni publicité, ni outil de mesure d'audience, ni bibliothèque tierce. L'éditeur ne reçoit aucune donnée.
+L'appli ne contient ni publicité, ni outil de mesure d'audience, ni bibliothèque tierce. L'éditeur ne reçoit aucune donnée, sauf en mode groupe (voir plus bas).
 
 ## Mode groupe
 
-Le mode groupe est facultatif. Si tu rejoins ou crées un groupe, l'appli envoie au serveur dont tu as saisi l'adresse :
+Le mode groupe est facultatif. Si tu rejoins ou crées un groupe, l'appli envoie au serveur de Snotch :
 
 - le prénom ou pseudo que tu as choisi ;
 - le nom du groupe et le temps commun, si tu crées le groupe ;
 - chaque jour, le nombre de minutes passées sur les applis que tu as choisi de bloquer ;
 - le nom de l'appli quand tu forces un blocage.
 
-Le serveur renvoie ces mêmes informations aux autres membres du groupe. Ce serveur n'appartient pas à l'éditeur : c'est celui de la personne qui a installé le groupe. Comme pour tout site web, il voit aussi ton adresse IP.
+Le serveur renvoie ces mêmes informations aux autres membres du groupe. Ce serveur est celui de l'éditeur, hébergé chez tarkalys.com. Comme pour tout site web, il voit aussi ton adresse IP.
 
 Avant de créer ou de rejoindre un groupe, l'appli liste ces informations et demande ton accord.
 
-Quand tu quittes le groupe, l'appli demande au serveur de te retirer : ton prénom, tes temps et tes lignes d'activité sont effacés (si le serveur est à jour). S'il ne répond pas, l'appli te le dit ; si tu quittes quand même, ces données restent sur le serveur. Après un code de groupe erroné, le serveur garde une empreinte de ton adresse IP pour limiter les essais ; elle est effacée à la première requête reçue passé une heure. Pour une suppression complète des données d'un groupe, adresse-toi à la personne qui gère le serveur.
+Quand tu quittes le groupe, l'appli demande au serveur de te retirer : ton prénom, tes temps et tes lignes d'activité sont effacés (si le serveur est à jour). S'il ne répond pas, l'appli te le dit ; si tu quittes quand même, ces données restent sur le serveur. Après un code de groupe erroné, le serveur garde une empreinte de ton adresse IP pour limiter les essais ; elle est effacée à la première requête reçue passé une heure. Pour une suppression complète des données d'un groupe, écris à l'adresse ci-dessous.
 
 ## Supprimer tes données
 
-Dans l'appli : Groupe > Quitter le groupe. Ton prénom ou pseudo, tes temps et ton activité sont alors effacés du serveur du groupe, et ton prénom disparaît de l'historique. Tout le reste est stocké uniquement sur ton téléphone : désinstalle l'appli ou vide ses données dans les réglages Android pour l'effacer. L'éditeur ne détient aucune donnée de ton usage.
+Dans l'appli : Groupe > Quitter le groupe. Ton prénom ou pseudo, tes temps et ton activité sont alors effacés du serveur, et ton prénom disparaît de l'historique. Tout le reste est stocké uniquement sur ton téléphone : désinstalle l'appli ou vide ses données dans les réglages Android pour l'effacer. Seules les données du mode groupe, si tu l'utilises, sont conservées sur le serveur de l'éditeur.
 
-Si tu n'as plus l'appli ou si le serveur n'a pas répondu, écris à contactsnotch@gmail.com en indiquant le nom du groupe et ton pseudo. Réponse sous 30 jours ; la demande est transmise à la personne qui gère le serveur.
+Si tu n'as plus l'appli ou si le serveur n'a pas répondu, écris à contactsnotch@gmail.com en indiquant le nom du groupe et ton pseudo. Réponse sous 30 jours ; la demande est traitée directement sur le serveur.
 
 ## Service d'accessibilité
 

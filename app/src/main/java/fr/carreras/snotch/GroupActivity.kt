@@ -40,9 +40,6 @@ class GroupActivity : Activity() {
         col.title("Groupe")
         col.text("Un temps d'écran commun pour tout le groupe. Quand quelqu'un force un blocage, les autres reçoivent une notification.", 15f, Ui.MUTED, top = 6)
 
-        col.label("Serveur")
-        val server = col.field("https://exemple.fr/snotch/api.php", store.serverUrl)
-        col.text("L'adresse du fichier api.php installé sur ton hébergement (voir le dossier server du dépôt).", 13f, Ui.MUTED, top = 6)
         col.label("Ton prénom")
         val name = col.field("Prénom", store.myName)
 
@@ -50,7 +47,7 @@ class GroupActivity : Activity() {
         val gName = col.field("Nom du groupe")
         val gLimit = col.field("Temps commun par jour, en minutes", "120", numeric = true)
         col.wideButton("Créer", primary = true) {
-            if (!saveIdentity(server.text.toString(), name.text.toString())) return@wideButton
+            if (!saveIdentity(name.text.toString())) return@wideButton
             val limit = gLimit.text.toString().toIntOrNull() ?: 120
             val body = JSONObject().put("action", "create").put("name", store.myName)
                 .put("group_name", gName.text.toString().ifBlank { "Mon groupe" })
@@ -61,20 +58,15 @@ class GroupActivity : Activity() {
         col.label("Rejoindre un groupe")
         val code = col.field("Code à 6 caractères")
         col.wideButton("Rejoindre") {
-            if (!saveIdentity(server.text.toString(), name.text.toString())) return@wideButton
+            if (!saveIdentity(name.text.toString())) return@wideButton
             val c = code.text.toString().trim().uppercase()
             if (c.length < 4) { toast("Entre le code donné par un membre du groupe."); return@wideButton }
             askConsent { joinWith(JSONObject().put("action", "join").put("name", store.myName).put("code", c)) }
         }
     }
 
-    private fun saveIdentity(server: String, name: String): Boolean {
-        if (!server.trim().startsWith("https://", ignoreCase = true)) {
-            toast("L'adresse du serveur doit commencer par https://")
-            return false
-        }
+    private fun saveIdentity(name: String): Boolean {
         if (name.isBlank()) { toast("Indique ton prénom."); return false }
-        store.serverUrl = server
         store.myName = name
         return true
     }
@@ -84,12 +76,12 @@ class GroupActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("Ce que le groupe recevra")
             .setMessage(
-                "Snotch enverra au serveur que tu as indiqué :\n\n" +
+                "Snotch enverra au serveur de Snotch :\n\n" +
                     "• ton prénom, et le nom du groupe et le temps commun si tu le crées ;\n" +
                     "• le nombre de minutes passées chaque jour sur tes applis bloquées ;\n" +
                     "• le nom de l'appli quand tu forces un blocage.\n\n" +
                     "L'envoi continue en arrière-plan tant que tu restes dans le groupe. " +
-                    "Les autres membres et la personne qui gère le serveur voient ces informations."
+                    "Les autres membres et l'éditeur de Snotch qui héberge le serveur voient ces informations."
             )
             .setPositiveButton("Accepter") { _, _ -> accepted() }
             .setNegativeButton("Refuser", null)
@@ -221,7 +213,7 @@ class GroupActivity : Activity() {
     }
 
     private fun share(code: String) {
-        val text = "Rejoins mon groupe sur Snotch. Serveur : ${store.serverUrl}  Code : $code"
+        val text = "Rejoins mon groupe sur Snotch. Code : $code"
         startActivity(Intent.createChooser(
             Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text),
             "Inviter"

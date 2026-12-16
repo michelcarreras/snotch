@@ -1,0 +1,1 @@
+Mode groupe : le serveur est intégré, plus d'adresse à saisir. Il suffit d'un pseudo et d'un nom ou code de groupe.
