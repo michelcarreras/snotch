@@ -30,8 +30,6 @@ class AppsActivity : Activity() {
         selected += store.blocked
 
         val root = column().apply {
-            setBackgroundColor(Ui.PAPER)
-            fitsSystemWindows = true
             setPadding(dp(22), dp(18), dp(22), dp(16))
         }
         root.title("Applis à bloquer")
@@ -52,7 +50,12 @@ class AppsActivity : Activity() {
             store.blocked = selected.toSet()
             finish()
         }
-        setContentView(root)
+        // fitsSystemWindows sur la colonne écraserait son padding : on le met sur le conteneur.
+        setContentView(android.widget.FrameLayout(this).apply {
+            setBackgroundColor(Ui.PAPER)
+            fitsSystemWindows = true
+            addView(root, android.widget.FrameLayout.LayoutParams(-1, -1))
+        })
 
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
