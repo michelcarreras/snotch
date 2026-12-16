@@ -54,9 +54,8 @@ class Store(context: Context) {
         set(v) = p.edit().putString("craved_day", today()).putInt("craved", v).apply()
 
     // --- groupe ---
-    var serverUrl: String
-        get() = p.getString("server", "")!!
-        set(v) = p.edit().putString("server", v.trim()).apply()
+    /** Serveur des groupes, hébergé par l'éditeur : l'utilisateur ne le saisit plus. */
+    val serverUrl: String get() = SERVER_URL
     var myName: String
         get() = p.getString("name", "")!!
         set(v) = p.edit().putString("name", v.trim()).apply()
@@ -78,12 +77,14 @@ class Store(context: Context) {
         get() = p.getLong("last_update_check", 0)
         set(v) = p.edit().putLong("last_update_check", v).apply()
 
-    val inGroup: Boolean get() = groupToken.isNotEmpty() && serverUrl.isNotEmpty()
+    val inGroup: Boolean get() = groupToken.isNotEmpty()
 
     fun leaveGroup() = p.edit()
         .remove("token").remove("group_status").remove("last_event").apply()
 
     companion object {
+        const val SERVER_URL = "https://tarkalys.com/snotch/api.php"
+
         fun today(): String = SimpleDateFormat("yyyy-MM-dd", Locale.FRANCE).format(Date())
 
         fun startOfDay(): Long = Calendar.getInstance().apply {
