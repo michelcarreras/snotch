@@ -45,10 +45,11 @@ class GroupActivity : Activity() {
 
         col.label("Créer un groupe")
         val gName = col.field("Nom du groupe")
-        val gLimit = col.field("Temps commun par jour, en minutes", "120", numeric = true)
+        val gLimit = col.field("Minutes par jour pour le groupe, ex. 120", numeric = true)
         col.wideButton("Créer", primary = true) {
             if (!saveIdentity(name.text.toString())) return@wideButton
-            val limit = gLimit.text.toString().toIntOrNull() ?: 120
+            val limit = gLimit.text.toString().trim().toIntOrNull()
+            if (limit == null || limit <= 0) { toast("Indique le temps commun par jour, en minutes."); return@wideButton }
             val body = JSONObject().put("action", "create").put("name", store.myName)
                 .put("group_name", gName.text.toString().ifBlank { "Mon groupe" })
                 .put("limit_min", limit)
