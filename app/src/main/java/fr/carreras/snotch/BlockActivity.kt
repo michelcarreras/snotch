@@ -43,8 +43,6 @@ class BlockActivity : Activity() {
         val label = Apps.label(this, pkg)
 
         val col = column().apply {
-            setBackgroundColor(Ui.INK)
-            fitsSystemWindows = true
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(28), dp(24), dp(28), dp(32))
         }
@@ -81,7 +79,12 @@ class BlockActivity : Activity() {
                 }
             }.start()
         }
-        setContentView(col)
+        // fitsSystemWindows sur la colonne écraserait son padding : on le met sur le conteneur.
+        setContentView(android.widget.FrameLayout(this).apply {
+            setBackgroundColor(Ui.INK)
+            fitsSystemWindows = true
+            addView(col, android.widget.FrameLayout.LayoutParams(-1, -1))
+        })
     }
 
     private fun whiteOutline(b: android.widget.Button) {
