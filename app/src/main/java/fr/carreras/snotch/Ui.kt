@@ -79,39 +79,78 @@ object Ui {
     fun Context.dp(v: Int): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
 
-    /** Flèche de retour en haut à gauche. */
-    fun Activity.backBar(): View {
-        val tv = TextView(this).apply {
+    /**
+     * En-tête fixe : flèche de retour dans un cadre à gauche, titre à côté, et si besoin
+     * une action (ex. Enregistrer) à droite. [onBack] remplace le simple finish().
+     */
+    fun Activity.backBar(title: String? = null, action: Pair<String, () -> Unit>? = null, onBack: (() -> Unit)? = null): View {
+        val arrow = TextView(this).apply {
             text = "←"
             textSize = 26f
+            typeface = BODY_BOLD
             setTextColor(INK)
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(22), 0, dp(22), 0)
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                cornerRadius = dp(6).toFloat(); setColor(Ui.FIELD); setStroke(dp(1), INK)
+            }
             contentDescription = "Retour"
-            setOnClickListener { finish() }
+            setOnClickListener { onBack?.invoke() ?: finish() }
         }
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(tv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(52)))
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+        }
+        bar.addView(arrow, LinearLayout.LayoutParams(dp(48), dp(44)))
+        val t = TextView(this).apply {
+            text = title ?: ""
+            textSize = 22f
+            typeface = DISPLAY
+            setTextColor(INK)
+            isSingleLine = true
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+        bar.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(14) })
+        if (action != null) {
+            val icon = action.first == "Enregistrer"
+            val b = button(if (icon) "" else action.first, primary = true, onClick = action.second).apply {
+                minHeight = dp(44); minimumHeight = dp(44); textSize = 14f
+                if (icon) {
+                    minWidth = dp(48); minimumWidth = dp(48)
+                    setPadding(0, 0, 0, 0)
+                    contentDescription = "Enregistrer"
+                    val d = resources.getDrawable(R.drawable.ic_save, theme)
+                    d.setBounds(0, 0, dp(26), dp(26))
+                    setCompoundDrawables(d, null, null, null)
+                    setPadding((dp(48) - dp(26)) / 2, 0, 0, 0)
+                } else setPadding(dp(14), 0, dp(14), 0)
+            }
+            bar.addView(b, LinearLayout.LayoutParams(if (icon) dp(48) else ViewGroup.LayoutParams.WRAP_CONTENT, dp(44))
+                .apply { leftMargin = dp(10) })
         }
         return bar
     }
 
     /**
      * Page défilante avec marges. Renvoie la colonne où ajouter le contenu.
-     * back = flèche de retour en haut ; bottom = barre fixe en bas (onglets).
+     * back = en-tête fixe avec flèche de retour (et [title], [action] à droite) ;
+     * below = vue fixe sous l'en-tête (onglets) ; bottom = barre fixe en bas.
      */
-    fun Activity.page(back: Boolean = true, bottom: View? = null): LinearLayout {
+    fun Activity.page(
+        title: String? = null, back: Boolean = true, bottom: View? = null,
+        action: Pair<String, () -> Unit>? = null, onBack: (() -> Unit)? = null, below: View? = null,
+    ): LinearLayout {
         Ui.applyTheme(this)
         val scroll = ScrollView(this).apply { isFillViewport = true }
-        val col = column().apply { setPadding(dp(22), dp(if (back) 4 else 18), dp(22), dp(40)) }
+        val col = column().apply { setPadding(dp(22), dp(if (back) 8 else 18), dp(22), dp(40)) }
         scroll.addView(col)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(PAPER)
             fitsSystemWindows = true
         }
-        if (back) root.addView(backBar())
+        if (back) root.addView(backBar(title, action, onBack))
+        if (below != null) root.addView(below)
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         if (bottom != null) root.addView(bottom)
         setContentView(root)

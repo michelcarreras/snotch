@@ -4,7 +4,11 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.graphics.Color
+import android.view.View
 import android.widget.Button
+import android.widget.HorizontalScrollView
+import android.widget.TextView
 import android.widget.LinearLayout
 import android.widget.Toast
 
@@ -16,26 +20,58 @@ class SettingsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = Store(this)
+        tab = savedInstanceState?.getInt("tab") ?: 0
         render()
     }
 
-    private fun render() {
-        val col = page()
-        col.title("Paramètres")
+    private val tabs = listOf("Concentration", "Blocage", "Groupe", "Affichage", "À propos")
+    private var tab = 0
 
-        // --- version et mise à jour ---
-        val pi = packageManager.getPackageInfo(packageName, 0)
-        col.label("Version", top = 12)
-        col.text("Snotch ${pi.versionName}", 22f, Ui.INK, Ui.DISPLAY, 6)
-        col.text("Build ${pi.longVersionCode}", 13f, Ui.MUTED, top = 2)
-        val info = col.text(Updater.summary(this), 14f, Ui.MUTED, top = 8)
-        col.wideButton("Vérifier les mises à jour", primary = true, top = 8) {
-            info.text = "Vérification…"
-            Updater.check(this, interactive = true) { msg -> info.text = msg }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt("tab", tab)
+    }
+
+    /** Onglets par thème, sous l'en-tête, défilables si l'écran est étroit. */
+    private fun tabStrip(): View {
+        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        tabs.forEachIndexed { i, name ->
+            val on = i == tab
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setOnClickListener { if (tab != i) { tab = i; render() } }
+            }
+            item.addView(TextView(this).apply {
+                text = name; textSize = 15f; isSingleLine = true
+                typeface = if (on) Ui.BODY_BOLD else Ui.BODY
+                setTextColor(if (on) Ui.ACCENT else Ui.MUTED)
+                setPadding(dp(16), dp(12), dp(16), dp(10))
+            })
+            item.addView(View(this).apply { setBackgroundColor(if (on) Ui.ACCENT else Color.TRANSPARENT) },
+                LinearLayout.LayoutParams(-1, dp(3)))
+            bar.addView(item)
         }
+        val scroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(bar) }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(scroll)
+            addView(View(this@SettingsActivity).apply { setBackgroundColor(Ui.LINE) }, LinearLayout.LayoutParams(-1, dp(1)))
+        }
+    }
 
-        // --- concentration ---
-        col.label("Concentration")
+    private fun render() {
+        Ui.applyTheme(this)
+        val col = page("Paramètres", below = tabStrip())
+        when (tab) {
+            0 -> concentration(col)
+            1 -> blocage(col)
+            2 -> groupe(col)
+            3 -> affichage(col)
+            else -> apropos(col)
+        }
+    }
+
+    private fun concentration(col: LinearLayout) {
         toggle(col, "Mode strict", store.strictFocus,
             "Pendant une concentration, le bouton « Ouvrir quand même » disparaît. Aucun contournement possible."
         ) { store.strictFocus = it }
@@ -48,9 +84,10 @@ class SettingsActivity : Activity() {
         col.wideButton("Applis autorisées pendant un pomodoro", top = 8) {
             startActivity(Intent(this, AppsActivity::class.java).putExtra(AppsActivity.EXTRA_POMO, true))
         }
+    }
 
-        // --- contournements ---
-        col.label("Ouvrir quand même")
+    private fun blocage(col: LinearLayout) {
+        col.label("Ouvrir quand même", 10)
         col.text(
             tv("Combien de temps une appli reste ouverte après le compte à rebours, et combien de fois par jour tu peux le faire.",
                 "Combien de temps une application reste ouverte après le compte à rebours, et combien de fois par jour vous pouvez le faire."),
@@ -61,7 +98,7 @@ class SettingsActivity : Activity() {
         col.text("Fois par jour", 14f, Ui.INK, Ui.BODY_BOLD, 12)
         choice(col, listOf("1" to 1, "3" to 3, "5" to 5, "Sans limite" to 0), store.bypassMax) { store.bypassMax = it }
 
-        // --- compteur ---
+
         col.label("Compteur du jour")
         col.text(
             tv("Heure à laquelle le temps utilisé repart de zéro. Utile si tu te couches après minuit.",
@@ -71,17 +108,17 @@ class SettingsActivity : Activity() {
         choice(col, listOf("Minuit" to 0, "3 h" to 3, "4 h" to 4, "5 h" to 5, "6 h" to 6), store.dayStartHour, top = 8) {
             store.dayStartHour = it
         }
+    }
 
-        // --- groupe ---
-        col.label("Groupe")
+    private fun groupe(col: LinearLayout) {
         toggle(col, "Notifications du groupe", store.groupNotifs,
             "Une notification quand quelqu'un du groupe craque."
         ) { store.groupNotifs = it }
         col.text(tv("Le groupe voit ton temps total et combien de fois tu as craqué, jamais le nom des applis.",
             "Le groupe voit votre temps total et combien de fois vous avez craqué, jamais le nom des applications."), 14f, Ui.MUTED, top = 10)
+    }
 
-        // --- affichage ---
-        col.label("Affichage")
+    private fun affichage(col: LinearLayout) {
         col.text("Thème", 14f, Ui.INK, Ui.BODY_BOLD, 6)
         choice(col, listOf("Automatique" to 0, "Clair" to 1, "Sombre" to 2), store.theme, top = 8) {
             store.theme = it; render()
@@ -90,18 +127,28 @@ class SettingsActivity : Activity() {
         choice(col, listOf("Tutoiement" to 0, "Vouvoiement" to 1), if (store.formal) 1 else 0, top = 8) {
             store.formal = it == 1; render()
         }
+    }
 
-        // --- accueil, version, confidentialité ---
-        col.label("À propos")
-        col.wideButton("Revoir l'accueil", top = 8) {
+    private fun apropos(col: LinearLayout) {
+        val pi = packageManager.getPackageInfo(packageName, 0)
+        col.label("Version", top = 10)
+        col.text("Snotch ${pi.versionName}", 22f, Ui.INK, Ui.DISPLAY, 6)
+        col.text("Build ${pi.longVersionCode}", 13f, Ui.MUTED, top = 2)
+        val info = col.text(Updater.summary(this), 14f, Ui.MUTED, top = 8)
+        col.wideButton("Vérifier les mises à jour", primary = true, top = 8) {
+            info.text = "Vérification…"
+            Updater.check(this, interactive = true) { msg -> info.text = msg }
+        }
+
+
+                col.wideButton("Revoir l'accueil", top = 8) {
             store.onboarded = false
             startActivity(Intent(this, OnboardingActivity::class.java))
         }
         col.wideButton("Politique de confidentialité", top = 8) {
             runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_URL))) }
                 .onFailure { Toast.makeText(this, PRIVACY_URL, Toast.LENGTH_LONG).show() }
-        }
-    }
+        }    }
 
     /** Interrupteur : un bouton plein quand c'est activé, avec une phrase d'explication. */
     private fun toggle(col: LinearLayout, label: String, on: Boolean, help: String, set: (Boolean) -> Unit) {
