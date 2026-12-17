@@ -84,8 +84,18 @@ class AppRule(
     }
 }
 
-/** Un groupe rejoint : le jeton de membre et le dernier état reçu du serveur (JSON brut). */
-class GroupRef(val token: String, var status: String, var lastEvent: Long) {
+/**
+ * Un groupe rejoint : le jeton de membre, le dernier état reçu du serveur (JSON brut), et les
+ * applis que je fais compter dans ce groupe. Chaque membre choisit les siennes.
+ */
+class GroupRef(
+    val token: String,
+    var status: String,
+    var lastEvent: Long,
+    /** [SCOPE_WATCHED] : mes applis surveillées ; [SCOPE_ALL] : tout le téléphone ; [SCOPE_SOME] : [apps]. */
+    var scope: String = SCOPE_WATCHED,
+    var apps: MutableSet<String> = mutableSetOf(),
+) {
 
     /** Dernier état reçu, ou null tant que le serveur n'a pas répondu. */
     val st: JSONObject? get() = runCatching { JSONObject(status) }.getOrNull()
@@ -121,13 +131,21 @@ class GroupRef(val token: String, var status: String, var lastEvent: Long) {
     }
 
     fun toJson(): JSONObject = JSONObject().put("token", token).put("status", status).put("last_event", lastEvent)
+        .put("scope", scope).put("apps", JSONArray(apps.toList()))
 
     companion object {
+        const val SCOPE_WATCHED = "watched"
+        const val SCOPE_ALL = "all"
+        const val SCOPE_SOME = "some"
+
         fun listFrom(raw: String): List<GroupRef> = runCatching {
             val a = JSONArray(raw)
             (0 until a.length()).map {
                 val o = a.getJSONObject(it)
-                GroupRef(o.getString("token"), o.optString("status"), o.optLong("last_event"))
+                val apps = o.optJSONArray("apps") ?: JSONArray()
+                GroupRef(o.getString("token"), o.optString("status"), o.optLong("last_event"),
+                    o.optString("scope").ifEmpty { SCOPE_WATCHED },
+                    (0 until apps.length()).map { i -> apps.getString(i) }.toMutableSet())
             }
         }.getOrDefault(emptyList())
 

@@ -123,14 +123,16 @@ class GroupActivity : Activity() {
                 tv(
                     "Snotch enverra au serveur de Snotch :\n\n" +
                         "• ton prénom, et le nom du groupe et ses règles si tu le crées ou les modifies ;\n" +
-                        "• chaque jour, ton temps total sur tes applis surveillées et le nombre de fois où tu as forcé un blocage.\n\n" +
-                        "Jamais le nom ni le temps d'une appli en particulier.\n\n" +
+                        "• le nom des applis que tu fais compter dans le groupe, pour que les autres sachent ce que tu limites ;\n" +
+                        "• chaque jour, ton temps total sur ces applis et le nombre de fois où tu as forcé un blocage.\n\n" +
+                        "Jamais le temps passé sur une appli en particulier.\n\n" +
                         "L'envoi continue en arrière-plan tant que tu restes dans le groupe. " +
                         "Les autres membres et l'éditeur de Snotch qui héberge le serveur voient ces informations.",
                     "Snotch enverra au serveur de Snotch :\n\n" +
                         "• votre prénom, et le nom du groupe et ses règles si vous le créez ou les modifiez ;\n" +
-                        "• chaque jour, votre temps total sur vos applications surveillées et le nombre de fois où vous avez forcé un blocage.\n\n" +
-                        "Jamais le nom ni le temps d'une application en particulier.\n\n" +
+                        "• le nom des applications que vous faites compter dans le groupe, pour que les autres sachent ce que vous limitez ;\n" +
+                        "• chaque jour, votre temps total sur ces applications et le nombre de fois où vous avez forcé un blocage.\n\n" +
+                        "Jamais le temps passé sur une application en particulier.\n\n" +
                         "L'envoi continue en arrière-plan tant que vous restez dans le groupe. " +
                         "Les autres membres et l'éditeur de Snotch qui héberge le serveur voient ces informations."
                 )
@@ -222,12 +224,14 @@ class GroupActivity : Activity() {
         )
         lines += if (ref.schedule.on) "Plage bloquée ${ref.schedule.describe()}" else "Pas de plage horaire"
         col.text(lines.joinToString("\n"), 16f, top = 8)
-        col.text(tv("Elles s'appliquent à toutes tes applis surveillées, en plus de tes propres règles : la plus stricte bloque. Tout membre peut les modifier, le groupe est prévenu.",
-            "Elles s'appliquent à toutes vos applications surveillées, en plus de vos propres règles : la plus stricte bloque. Tout membre peut les modifier, le groupe est prévenu."), 14f, Ui.MUTED, top = 6)
+        col.text(tv("Elles s'appliquent aux applis que tu fais compter ci-dessous, en plus de tes propres règles : la plus stricte bloque. Tout membre peut les modifier, le groupe est prévenu.",
+            "Elles s'appliquent aux applications que vous faites compter ci-dessous, en plus de vos propres règles : la plus stricte bloque. Tout membre peut les modifier, le groupe est prévenu."), 14f, Ui.MUTED, top = 6)
         col.wideButton("Modifier les règles du groupe") {
             editing = JSONObject(g.toString())
             render()
         }
+
+        scopeSection(col, ref)
 
         inviteSection(col, ref)
 
@@ -251,6 +255,8 @@ class GroupActivity : Activity() {
                 }
                 r.addView(t)
                 col.addView(r)
+                val mine = m.optString("id") == me
+                memberScope(m, mine)?.let { col.text(it, 14f, Ui.MUTED, top = 2) }
             }
         }
 
@@ -286,11 +292,11 @@ class GroupActivity : Activity() {
         val col = page()
         col.title("Règles de ${ref.name}")
         col.label("Temps commun par jour")
-        col.text("Cumulé sur tous les membres. À zéro, les applis surveillées restent fermées toute la journée.", 14f, Ui.MUTED, top = 6)
+        col.text("Cumulé sur tous les membres, chacun sur les applis qu'il a choisies. À zéro, elles restent fermées toute la journée.", 14f, Ui.MUTED, top = 6)
         limitEditor(col, e.optInt("limit_min", 120), allowNone = false) { e.put("limit_min", it) }
 
         col.label("Plage bloquée")
-        col.text("Pendant ce créneau, les applis surveillées de tous les membres sont fermées.", 14f, Ui.MUTED, top = 6)
+        col.text("Pendant ce créneau, les applis que chaque membre fait compter sont fermées.", 14f, Ui.MUTED, top = 6)
         val initial = Schedule(e.optInt("sched_on") != 0, e.optInt("sched_start", 22 * 60),
             e.optInt("sched_end", 7 * 60), e.optInt("sched_days", 0b1111111))
         scheduleEditor(col, initial) { s ->
@@ -313,6 +319,69 @@ class GroupActivity : Activity() {
             Group.keep(this, store, ref.token, r, named = false)
             editing = null
             if (!isFinishing && !isDestroyed) render()
+        }
+    }
+
+    // ---------- les applis que je fais compter ----------
+
+    /** Mon choix pour ce groupe, et de quoi le changer. Les autres membres le voient. */
+    private fun scopeSection(col: LinearLayout, ref: GroupRef) {
+        col.label(tv("Tes applis qui comptent", "Vos applications qui comptent"))
+        val labels = Rules.groupLabels(this, store, ref)
+        val line = when (ref.scope) {
+            GroupRef.SCOPE_ALL -> tv("Tout ton téléphone, sauf l'accueil, les Réglages, le téléphone et les SMS.",
+                "Tout votre téléphone, sauf l'accueil, les Réglages, le téléphone et les SMS.")
+            GroupRef.SCOPE_SOME -> if (labels.isEmpty()) "Aucune appli choisie." else labels.joinToString(", ")
+            else -> tv("Tes applis surveillées", "Vos applications surveillées") + " : " +
+                (if (labels.isEmpty()) "aucune pour l'instant." else labels.joinToString(", "))
+        }
+        col.text(line, 16f, top = 8)
+        col.text(tv("Chacun choisit les siennes. Le groupe voit ce que tu as choisi, pas le temps passé sur chaque appli.",
+            "Chacun choisit les siennes. Le groupe voit ce que vous avez choisi, pas le temps passé sur chaque application."), 14f, Ui.MUTED, top = 6)
+        col.wideButton("Changer", top = 10) { chooseScope(ref) }
+    }
+
+    private fun chooseScope(ref: GroupRef) {
+        val options = arrayOf(
+            tv("Mes applis surveillées", "Mes applications surveillées"),
+            "Tout le téléphone",
+            "Choisir des applis…",
+        )
+        val current = when (ref.scope) { GroupRef.SCOPE_ALL -> 1; GroupRef.SCOPE_SOME -> 2; else -> 0 }
+        AlertDialog.Builder(this)
+            .setTitle(tv("Quelles applis comptent pour toi ?", "Quelles applications comptent pour vous ?"))
+            .setSingleChoiceItems(options, current) { d, which ->
+                d.dismiss()
+                when (which) {
+                    0 -> setScope(ref, GroupRef.SCOPE_WATCHED)
+                    1 -> setScope(ref, GroupRef.SCOPE_ALL)
+                    else -> startActivity(Intent(this, AppsActivity::class.java).putExtra(AppsActivity.EXTRA_GROUP, ref.token))
+                }
+            }
+            .setNegativeButton("Annuler", null)
+            .show()
+    }
+
+    private fun setScope(ref: GroupRef, scope: String) {
+        store.editGroup(ref.token) { it.scope = scope }
+        render()
+        Group.pushScope(this, ref.token) { err ->
+            if (err != null) toast(tv("Choix gardé sur ton téléphone, mais pas encore envoyé au groupe : $err",
+                "Choix gardé sur votre téléphone, mais pas encore envoyé au groupe : $err"))
+            if (!isFinishing && !isDestroyed && editing == null) render()
+        }
+    }
+
+    /** Ce qu'un membre a choisi de limiter. null pour une ancienne version de Snotch, qui ne le dit pas. */
+    private fun memberScope(m: JSONObject, me: Boolean): String? {
+        val a = m.optJSONArray("apps")
+        val apps = if (a == null) emptyList() else (0 until a.length()).map { a.optString(it) }
+        val list = if (apps.isEmpty()) "aucune appli" else apps.joinToString(", ")
+        return when (m.optString("scope")) {
+            GroupRef.SCOPE_ALL -> if (me) tv("Tout ton téléphone", "Tout votre téléphone") else "Tout son téléphone"
+            GroupRef.SCOPE_SOME -> list.replaceFirstChar { it.uppercase() }
+            GroupRef.SCOPE_WATCHED -> (if (me) tv("Tes applis surveillées", "Vos applications surveillées") else "Ses applis surveillées") + " : $list"
+            else -> null
         }
     }
 
