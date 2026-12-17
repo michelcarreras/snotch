@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
+import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -27,6 +28,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = Store(this)
+        tab = savedInstanceState?.getInt("tab") ?: 0
         if ((Guard.NOTIFICATIONS_AT_START || store.inGroup) && Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -43,17 +45,90 @@ class MainActivity : Activity() {
         if (store.inGroup) Group.sync(this) { if (!isFinishing) render() }
     }
 
+    private var tab = 0
+
+    private val tabs = listOf(
+        "Concentration" to R.drawable.ic_tab_focus,
+        "Mes applis" to R.drawable.ic_tab_apps,
+        "Groupes" to R.drawable.ic_tab_group,
+        "Temps" to R.drawable.ic_tab_time,
+    )
+
+    private fun tabBar(): View {
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(Ui.PAPER)
+        }
+        val line = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(View(this@MainActivity).apply { setBackgroundColor(Ui.LINE) },
+                LinearLayout.LayoutParams(-1, dp(1)))
+            addView(bar, LinearLayout.LayoutParams(-1, -2))
+        }
+        tabs.forEachIndexed { i, (name, res) ->
+            val color = if (i == tab) Ui.ACCENT else Ui.MUTED
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(0, dp(8), 0, dp(8))
+                setOnClickListener { if (tab != i) { tab = i; render() } }
+            }
+            item.addView(ImageView(this).apply {
+                setImageResource(res); setColorFilter(color)
+            }, LinearLayout.LayoutParams(dp(24), dp(24)))
+            item.addView(TextView(this).apply {
+                text = name; textSize = 11f; setTextColor(color); typeface = Ui.BODY_BOLD
+                gravity = Gravity.CENTER; isSingleLine = true
+            }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(2) })
+            bar.addView(item, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        return line
+    }
+
     private fun render() {
-        val col = page()
-        col.title("Snotch")
+        val ready = Usage.hasPermission(this)
+        val col = page(back = false, bottom = if (ready) tabBar() else null)
+        col.title(if (!ready) "Snotch" else tabs[tab].first)
 
         setup(col)
-        if (!Usage.hasPermission(this)) {
+        if (!ready) {
             privacyLink(col)
             return
         }
+        when (tab) {
+            0 -> focusTab(col)
+            1 -> appsTab(col)
+            2 -> groupTab(col)
+            else -> timeTab(col)
+        }
+    }
 
-        // --- temps restant ---
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt("tab", tab)
+    }
+
+    private fun focusTab(col: LinearLayout) {
+        val focus = Rules.focusActive(store)
+        col.text(
+            if (focus) "Concentration jusqu'à ${Rules.clock(store.focusUntil)}"
+            else "Bloque tes applis pendant un temps donné. 25 minutes pour un pomodoro, 1 heure pour une séance longue.",
+            16f, if (focus) Ui.ACCENT else Ui.MUTED, top = 10
+        )
+        if (store.blocked.isEmpty()) {
+            col.text("Choisis d'abord les applis à bloquer dans l'onglet Mes applis.", 15f, Ui.INK, top = 14)
+            return
+        }
+        if (focus) {
+            col.wideButton("Arrêter", primary = true, top = 24) { store.focusUntil = 0; render() }
+        } else {
+            fun start(min: Int) { store.focusUntil = System.currentTimeMillis() + min * 60_000L; render() }
+            col.wideButton("Pomodoro 25 min", primary = true, top = 24) { start(25) }
+            col.buttonRow("50 min" to { start(50) }, "1 h" to { start(60) }, "2 h" to { start(120) })
+        }
+    }
+
+    private fun appsTab(col: LinearLayout) {
         val b = Rules.budget(this, store, fresh = true)
         val focus = Rules.focusActive(store)
         val sched = Rules.inSchedule(store)
@@ -77,7 +152,6 @@ class MainActivity : Activity() {
             col.text("Tu as forcé le blocage ${store.cravedToday} fois aujourd'hui.", 15f, Ui.ACCENT, top = 4)
         }
 
-        // --- applis surveillées ---
         col.label("Applis bloquées")
         val usage = Usage.today(this)
         if (store.blocked.isEmpty()) {
@@ -91,43 +165,38 @@ class MainActivity : Activity() {
             startActivity(Intent(this, AppsActivity::class.java))
         }
 
-        // --- règles ---
         col.label("Règles")
         val lines = mutableListOf<String>()
         lines += if (store.dailyLimitMin == 0) "Bloquées toute la journée"
         else "Limite de ${Store.duration(store.dailyLimitMin * 60_000L)} par jour"
         if (store.scheduleOn) lines += "Plage bloquée de ${Store.hhmm(store.scheduleStart)} à ${Store.hhmm(store.scheduleEnd)}"
         col.text(lines.joinToString("\n"), 16f, top = 8)
-        col.buttonRow(
-            "Règles" to { startActivity(Intent(this, RulesActivity::class.java)) },
-            (if (focus) "Arrêter" else "Concentration 1 h") to {
-                store.focusUntil = if (focus) 0 else System.currentTimeMillis() + 60 * 60_000
-                render()
-            }
-        )
+        col.wideButton("Modifier les règles") { startActivity(Intent(this, RulesActivity::class.java)) }
+    }
 
-        // --- groupe ---
-        col.label("Groupe")
+    private fun groupTab(col: LinearLayout) {
         if (store.inGroup) {
             val st = runCatching { JSONObject(store.groupStatus) }.getOrNull()
             val name = st?.optJSONObject("group")?.optString("name") ?: "…"
             val n = st?.optJSONArray("members")?.length() ?: 0
-            col.text("$name · $n membre${if (n > 1) "s" else ""}", 16f, top = 8)
+            col.text("$name · $n membre${if (n > 1) "s" else ""}", 18f, top = 10)
         } else {
-            col.text("Réduisez votre temps d'écran à plusieurs : un temps commun, et le groupe est prévenu quand quelqu'un craque.", 15f, Ui.MUTED, top = 8)
+            col.text("Réduisez votre temps d'écran à plusieurs : un temps commun, et le groupe est prévenu quand quelqu'un craque.", 15f, Ui.MUTED, top = 10)
         }
-        col.wideButton(if (store.inGroup) "Voir le groupe" else "Créer ou rejoindre un groupe") {
+        col.wideButton(if (store.inGroup) "Voir le groupe" else "Créer ou rejoindre un groupe", primary = !store.inGroup, top = 20) {
             startActivity(Intent(this, GroupActivity::class.java))
         }
+    }
 
-        // --- temps d'écran global ---
-        col.label("Temps d'écran aujourd'hui")
+    private fun timeTab(col: LinearLayout) {
+        val usage = Usage.today(this)
         val skip = Apps.launchers(this) + packageName + "com.android.systemui"
         val top = usage.filterKeys { it !in skip }.entries.sortedByDescending { it.value }
-        col.text(Store.duration(top.sumOf { it.value }), 28f, Ui.INK, Ui.DISPLAY, 6)
-        top.take(6).forEach { (pkg, ms) -> appLine(col, pkg, Store.duration(ms)) }
+        col.label("Aujourd'hui", 22)
+        col.text(Store.duration(top.sumOf { it.value }), 40f, Ui.INK, Ui.DISPLAY, 6)
+        if (top.isEmpty()) col.text("Rien à afficher pour l'instant.", 15f, Ui.MUTED, top = 8)
+        top.forEach { (pkg, ms) -> appLine(col, pkg, Store.duration(ms)) }
 
-        // --- version ---
         col.rule(30)
         val info = col.text(Updater.summary(this), 13f, Ui.MUTED, top = 14)
         if (Updater.ENABLED) col.wideButton("Vérifier maintenant", top = 8) {
