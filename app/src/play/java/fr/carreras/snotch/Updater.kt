@@ -11,9 +11,7 @@ object Updater {
     const val ENABLED = false
     const val EVERY = Long.MAX_VALUE
 
-    fun summary(ctx: Context) =
-        "Version ${ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName}. " +
-            "Les mises à jour arrivent par le Play Store."
+    fun summary(ctx: Context) = "Les mises à jour arrivent par le Play Store."
 
     /** Pas de permission d'installation à demander dans cette variante. */
     fun canInstall(ctx: Context) = true
