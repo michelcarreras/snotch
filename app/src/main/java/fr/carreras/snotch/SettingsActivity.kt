@@ -29,7 +29,7 @@ class SettingsActivity : Activity() {
         col.text("Snotch ${pi.versionName}", 22f, Ui.INK, Ui.DISPLAY, 6)
         col.text("Build ${pi.longVersionCode}", 13f, Ui.MUTED, top = 2)
         val info = col.text(Updater.summary(this), 14f, Ui.MUTED, top = 8)
-        if (Updater.ENABLED) col.wideButton("Vérifier les mises à jour", primary = true, top = 8) {
+        col.wideButton("Vérifier les mises à jour", primary = true, top = 8) {
             info.text = "Vérification…"
             Updater.check(this, interactive = true) { msg -> info.text = msg }
         }
