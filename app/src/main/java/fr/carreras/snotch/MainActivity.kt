@@ -283,14 +283,8 @@ class MainActivity : Activity() {
 
     /** Une règle : nom, temps utilisé sur sa limite, plage, puis ses applis. Toucher ouvre son réglage. */
     private fun ruleBlock(col: LinearLayout, r: AppRule, usage: Map<String, Long>) {
-        val box = column().apply {
-            setPadding(dp(14), dp(14), dp(14), dp(10))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Ui.FIELD); setStroke(dp(1), Ui.INK); cornerRadius = dp(6).toFloat()
-            }
-            setOnClickListener {
-                startActivity(Intent(this@MainActivity, RuleActivity::class.java).putExtra(AppsActivity.EXTRA_RULE, r.id))
-            }
+        val box = card {
+            startActivity(Intent(this@MainActivity, RuleActivity::class.java).putExtra(AppsActivity.EXTRA_RULE, r.id))
         }
         val head = row()
         head.addView(TextView(this).apply {
@@ -312,7 +306,7 @@ class MainActivity : Activity() {
         r.apps.sortedByDescending { usage[it] ?: 0L }.forEach { pkg ->
             appLine(box, pkg, Store.duration(usage[pkg] ?: 0L))
         }
-        col.addView(box, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        col.addCard(box)
     }
 
     private fun groupTab(col: LinearLayout) {
@@ -322,11 +316,8 @@ class MainActivity : Activity() {
                 "Réduisez votre temps d'écran à plusieurs : un temps commun, et le groupe est prévenu quand quelqu'un craque."), 15f, Ui.MUTED, top = 10)
         }
         for (g in groups) {
-            val box = column().apply {
-                setPadding(0, dp(14), 0, dp(4))
-                setOnClickListener {
-                    startActivity(Intent(this@MainActivity, GroupActivity::class.java).putExtra(GroupActivity.EXTRA_TOKEN, g.token))
-                }
+            val box = card {
+                startActivity(Intent(this@MainActivity, GroupActivity::class.java).putExtra(GroupActivity.EXTRA_TOKEN, g.token))
             }
             val n = g.memberCount
             box.text(g.name, 18f, Ui.INK, Ui.BODY_BOLD)
@@ -336,8 +327,7 @@ class MainActivity : Activity() {
             }
             if (g.schedule.on) lines += "plage bloquée ${g.schedule.describe()}"
             box.text(lines.joinToString(" · "), 14f, Ui.MUTED, top = 2)
-            col.addView(box)
-            col.rule(12)
+            col.addCard(box)
         }
         col.wideButton(if (groups.isEmpty()) "Créer ou rejoindre un groupe" else "Créer ou rejoindre un autre groupe",
             primary = groups.isEmpty(), top = 20) {
