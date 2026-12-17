@@ -62,5 +62,8 @@ class Watcher(private val ctx: Context) {
     }
 }
 
-/** Une autorisation à donner, affichée dans « À régler une fois » sur l'écran d'accueil. */
-class Step(val text: String, val button: String, val open: (Activity) -> Unit)
+/**
+ * Une autorisation à donner. [done] = déjà accordée : l'accueil la montre cochée,
+ * le bandeau « À régler » de l'écran principal ne montre que les autres.
+ */
+class Step(val text: String, val button: String, val done: Boolean, val open: (Activity) -> Unit)

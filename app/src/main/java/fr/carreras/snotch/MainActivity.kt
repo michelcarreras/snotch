@@ -10,14 +10,12 @@ import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import org.json.JSONObject
 
 class MainActivity : Activity() {
 
     companion object {
         @Volatile var visible = false
-        private const val PRIVACY_URL = "https://github.com/michelcarreras/snotch/blob/main/PRIVACY.md"
     }
 
     private lateinit var store: Store
@@ -26,8 +24,11 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         store = Store(this)
         tab = savedInstanceState?.getInt("tab") ?: 0
+        // Avant l'accueil, c'est lui qui demande les autorisations, notifications comprises.
+        // Qui a déjà donné l'accès aux données d'usage avait déjà installé l'appli : pas d'accueil.
+        if (!store.onboarded && Usage.hasPermission(this)) store.onboarded = true
         // Une seule demande au lancement ; ensuite l'écran Groupe propose de les réactiver.
-        if ((Guard.NOTIFICATIONS_AT_START || store.inGroup) && !store.notifAsked) Notif.ask(this)
+        if (store.onboarded && (Guard.NOTIFICATIONS_AT_START || store.inGroup) && !store.notifAsked) Notif.ask(this)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -37,6 +38,11 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (!store.onboarded) {
+            startActivity(Intent(this, OnboardingActivity::class.java))
+            finish()
+            return
+        }
         visible = true
         Guard.start(this)
         render()
@@ -46,9 +52,9 @@ class MainActivity : Activity() {
 
     private var tab = 0
 
-    private val tabs = listOf(
+    private val tabs get() = listOf(
         "Concentration" to R.drawable.ic_tab_focus,
-        "Mes applis" to R.drawable.ic_tab_apps,
+        tv("Mes applis", "Mes applications") to R.drawable.ic_tab_apps,
         "Groupes" to R.drawable.ic_tab_group,
         "Temps" to R.drawable.ic_tab_time,
     )
@@ -85,15 +91,10 @@ class MainActivity : Activity() {
     }
 
     private fun render() {
-        val ready = Usage.hasPermission(this)
-        val col = page(back = false, bottom = if (ready) tabBar() else null)
-        col.title(if (!ready) "Snotch" else tabs[tab].first)
-
+        Ui.applyTheme(this)
+        val col = page(back = false, bottom = tabBar())
+        header(col, tabs[tab].first)
         setup(col)
-        if (!ready) {
-            privacyLink(col)
-            return
-        }
         when (tab) {
             0 -> focusTab(col)
             1 -> appsTab(col)
@@ -107,22 +108,51 @@ class MainActivity : Activity() {
         outState.putInt("tab", tab)
     }
 
+    /** Titre de l'écran, avec la roue dentée des paramètres à droite. */
+    private fun header(col: LinearLayout, title: String) {
+        val r = row()
+        r.addView(TextView(this).apply {
+            text = title; textSize = 30f; setTextColor(Ui.INK); typeface = Ui.DISPLAY
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        r.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_settings)
+            setColorFilter(Ui.INK)
+            contentDescription = "Paramètres"
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setOnClickListener { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }
+        }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        col.addView(r, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+    }
+
     private fun focusTab(col: LinearLayout) {
         val focus = Rules.focusActive(store)
+        val now = System.currentTimeMillis()
+        val onBreak = !focus && now >= store.pomoEnd && now < store.pomoEnd + store.pomoBreakMin * 60_000L
+        val pomo = store.pomoFocusMin
         col.text(
-            if (focus) "Concentration jusqu'à ${Rules.clock(store.focusUntil)}"
-            else "Bloque tes applis pendant un temps donné. 25 minutes pour un pomodoro, 1 heure pour une séance longue.",
+            when {
+                focus -> "Concentration jusqu'à ${Rules.clock(store.focusUntil)}"
+                onBreak -> "Pause jusqu'à ${Rules.clock(store.pomoEnd + store.pomoBreakMin * 60_000L)}. Tu as bien bossé."
+                    .let { tv(it, "Pause jusqu'à ${Rules.clock(store.pomoEnd + store.pomoBreakMin * 60_000L)}. Bon travail.") }
+                else -> tv("Bloque tes applis pendant un temps donné. $pomo minutes pour un pomodoro, 1 heure pour une séance longue.",
+                    "Bloquez vos applications pendant un temps donné. $pomo minutes pour un pomodoro, 1 heure pour une séance longue.")
+            },
             16f, if (focus) Ui.ACCENT else Ui.MUTED, top = 10
         )
         if (store.blocked.isEmpty()) {
-            col.text("Choisis d'abord les applis à bloquer dans l'onglet Mes applis.", 15f, Ui.INK, top = 14)
+            col.text(tv("Choisis d'abord les applis à bloquer dans l'onglet Mes applis.",
+                "Choisissez d'abord les applications à bloquer dans l'onglet Mes applications."), 15f, Ui.INK, top = 14)
             return
         }
         if (focus) {
-            col.wideButton("Arrêter", primary = true, top = 24) { store.focusUntil = 0; render() }
+            col.wideButton("Arrêter", primary = true, top = 24) { store.focusUntil = 0; store.pomoEnd = 0; render() }
         } else {
-            fun start(min: Int) { store.focusUntil = System.currentTimeMillis() + min * 60_000L; render() }
-            col.wideButton("Pomodoro 25 min", primary = true, top = 24) { start(25) }
+            fun start(min: Int, pomodoro: Boolean = false) {
+                store.focusUntil = System.currentTimeMillis() + min * 60_000L
+                store.pomoEnd = if (pomodoro) store.focusUntil else 0
+                render()
+            }
+            col.wideButton("Pomodoro $pomo min", primary = true, top = 24) { start(pomo, true) }
             col.buttonRow("50 min" to { start(50) }, "1 h" to { start(60) }, "2 h" to { start(120) })
         }
     }
@@ -141,14 +171,14 @@ class MainActivity : Activity() {
         val frac = if (b.limitMs == 0L) 1f else b.usedMs.toFloat() / b.limitMs
         col.bar(frac, 6)
         val status = when {
-            store.blocked.isEmpty() -> "Choisis d'abord les applis à surveiller."
+            store.blocked.isEmpty() -> tv("Choisis d'abord les applis à surveiller.", "Choisissez d'abord les applications à surveiller.")
             focus -> "Concentration en cours jusqu'à ${Rules.clock(store.focusUntil)} : les applis choisies sont bloquées."
             sched -> "Plage bloquée jusqu'à ${Store.hhmm(store.scheduleEnd)}."
             else -> "${Store.duration(b.usedMs)} utilisées sur ${Store.duration(b.limitMs)}."
         }
         col.text(status, 15f, Ui.MUTED, top = 8)
         if (store.cravedToday > 0) {
-            col.text("Tu as forcé le blocage ${store.cravedToday} fois aujourd'hui.", 15f, Ui.ACCENT, top = 4)
+            col.text(tv("Tu as forcé le blocage ${store.cravedToday} fois aujourd'hui.", "Vous avez forcé le blocage ${store.cravedToday} fois aujourd'hui."), 15f, Ui.ACCENT, top = 4)
         }
 
         col.label("Applis bloquées")
@@ -180,7 +210,8 @@ class MainActivity : Activity() {
             val n = st?.optJSONArray("members")?.length() ?: 0
             col.text("$name · $n membre${if (n > 1) "s" else ""}", 18f, top = 10)
         } else {
-            col.text("Réduisez votre temps d'écran à plusieurs : un temps commun, et le groupe est prévenu quand quelqu'un craque.", 15f, Ui.MUTED, top = 10)
+            col.text(tv("Réduis ton temps d'écran à plusieurs : un temps commun, et le groupe est prévenu quand quelqu'un craque.",
+                "Réduisez votre temps d'écran à plusieurs : un temps commun, et le groupe est prévenu quand quelqu'un craque."), 15f, Ui.MUTED, top = 10)
         }
         col.wideButton(if (store.inGroup) "Voir le groupe" else "Créer ou rejoindre un groupe", primary = !store.inGroup, top = 20) {
             startActivity(Intent(this, GroupActivity::class.java))
@@ -195,21 +226,6 @@ class MainActivity : Activity() {
         col.text(Store.duration(top.sumOf { it.value }), 40f, Ui.INK, Ui.DISPLAY, 6)
         if (top.isEmpty()) col.text("Rien à afficher pour l'instant.", 15f, Ui.MUTED, top = 8)
         top.forEach { (pkg, ms) -> appLine(col, pkg, Store.duration(ms)) }
-
-        col.rule(30)
-        val info = col.text(Updater.summary(this), 13f, Ui.MUTED, top = 14)
-        if (Updater.ENABLED) col.wideButton("Vérifier maintenant", top = 8) {
-            info.text = "Vérification…"
-            Updater.check(this, interactive = true) { msg -> info.text = msg }
-        }
-        privacyLink(col)
-    }
-
-    private fun privacyLink(col: LinearLayout) {
-        col.wideButton("Politique de confidentialité", top = 8) {
-            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_URL))) }
-                .onFailure { Toast.makeText(this, PRIVACY_URL, Toast.LENGTH_LONG).show() }
-        }
     }
 
     override fun onPause() {
@@ -217,10 +233,18 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
+    /** Bandeau « À régler » : les autorisations qui manquent encore. */
     private fun setup(col: LinearLayout) {
-        val steps = Guard.steps(this)
+        val steps = Guard.steps(this).filter { !it.done }
         if (steps.isEmpty()) return
 
+        if (!Usage.hasPermission(this)) {
+            col.text(
+                tv("Snotch ne mesure pas encore ton temps : autorise l'accès aux données d'utilisation pour qu'il puisse bloquer tes applis.",
+                    "Snotch ne mesure pas encore votre temps : autorisez l'accès aux données d'utilisation pour qu'il puisse bloquer vos applications."),
+                15f, Ui.ACCENT, Ui.BODY_BOLD, 12
+            )
+        }
         col.label("À régler une fois", 22)
         steps.forEachIndexed { n, step ->
             col.text(step.text, 15f, top = 12)

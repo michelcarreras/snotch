@@ -33,10 +33,12 @@ object Notif {
         if (a.shouldShowRequestPermissionRationale(PERMISSION)) {
             AlertDialog.Builder(a)
                 .setTitle("Alertes du groupe")
-                .setMessage(
+                .setMessage(a.tv(
                     "Snotch t'envoie une notification quand quelqu'un du groupe force un blocage. " +
-                        "Sans cette autorisation, tu ne seras pas prévenu."
-                )
+                        "Sans cette autorisation, tu ne seras pas prévenu.",
+                    "Snotch vous envoie une notification quand quelqu'un du groupe force un blocage. " +
+                        "Sans cette autorisation, vous ne serez pas prévenu."
+                ))
                 .setPositiveButton("Continuer") { _, _ -> a.requestPermissions(arrayOf(PERMISSION), REQUEST) }
                 .setNegativeButton("Plus tard", null)
                 .show()
@@ -53,7 +55,8 @@ object Notif {
         if (a.isFinishing || a.isDestroyed) return
         AlertDialog.Builder(a)
             .setTitle("Notifications coupées")
-            .setMessage("Android ne redemandera plus. Tu peux les réactiver dans les réglages de Snotch.")
+            .setMessage(a.tv("Android ne redemandera plus. Tu peux les réactiver dans les réglages de Snotch.",
+                "Android ne redemandera plus. Vous pouvez les réactiver dans les réglages de Snotch."))
             .setPositiveButton("Ouvrir les réglages") { _, _ -> openSettings(a) }
             .setNegativeButton("Plus tard", null)
             .show()

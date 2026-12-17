@@ -12,6 +12,60 @@ class Store(context: Context) {
     private val app: Context = context.applicationContext
     private val p: SharedPreferences = app.getSharedPreferences("snotch", Context.MODE_PRIVATE)
 
+    init { resetHour = p.getInt("reset_hour", 0) }
+
+    // --- préférences ---
+    /** false = tutoiement (par défaut), true = vouvoiement. */
+    var formal: Boolean
+        get() = p.getBoolean("formal", false)
+        set(v) = p.edit().putBoolean("formal", v).apply()
+    /** L'accueil du premier lancement a été fait (ou passé). */
+    var onboarded: Boolean
+        get() = p.getBoolean("onboarded", false)
+        set(v) = p.edit().putBoolean("onboarded", v).apply()
+    /** 0 = automatique (système), 1 = clair, 2 = sombre. */
+    var theme: Int
+        get() = p.getInt("theme", 0)
+        set(v) = p.edit().putInt("theme", v).apply()
+    /** Pendant une concentration, plus de « Ouvrir quand même ». */
+    var strictFocus: Boolean
+        get() = p.getBoolean("strict", false)
+        set(v) = p.edit().putBoolean("strict", v).apply()
+    /** Durée d'un contournement, en minutes. */
+    var bypassMin: Int
+        get() = p.getInt("bypass_min", 5)
+        set(v) = p.edit().putInt("bypass_min", v.coerceIn(1, 30)).apply()
+    /** Contournements autorisés par jour. 0 = sans limite. */
+    var bypassMax: Int
+        get() = p.getInt("bypass_max", 0)
+        set(v) = p.edit().putInt("bypass_max", v.coerceIn(0, 50)).apply()
+    val bypassLeft: Int? get() = if (bypassMax == 0) null else (bypassMax - cravedToday).coerceAtLeast(0)
+    var pomoFocusMin: Int
+        get() = p.getInt("pomo_focus", 25)
+        set(v) = p.edit().putInt("pomo_focus", v.coerceIn(5, 120)).apply()
+    var pomoBreakMin: Int
+        get() = p.getInt("pomo_break", 5)
+        set(v) = p.edit().putInt("pomo_break", v.coerceIn(1, 60)).apply()
+    /** Fin du dernier pomodoro lancé : la pause commence à ce moment-là. */
+    var pomoEnd: Long
+        get() = p.getLong("pomo_end", 0)
+        set(v) = p.edit().putLong("pomo_end", v).apply()
+    /** Heure de remise à zéro du compteur quotidien (0 = minuit). */
+    var dayStartHour: Int
+        get() = resetHour
+        set(v) { resetHour = v.coerceIn(0, 12); p.edit().putInt("reset_hour", resetHour).apply() }
+    /** On a déjà demandé l'autorisation des notifications (pour reconnaître un refus définitif). */
+    var notifAsked: Boolean
+        get() = p.getBoolean("notif_asked", false)
+        set(v) = p.edit().putBoolean("notif_asked", v).apply()
+    var groupNotifs: Boolean
+        get() = p.getBoolean("group_notifs", true)
+        set(v) = p.edit().putBoolean("group_notifs", v).apply()
+    /** Le groupe voit le nom de l'appli (sinon seulement « a craqué »). */
+    var shareAppName: Boolean
+        get() = p.getBoolean("share_app", true)
+        set(v) = p.edit().putBoolean("share_app", v).apply()
+
     // --- applis bloquées ---
     var blocked: Set<String>
         // Les Réglages sont écartés même s'ils avaient été cochés avec une ancienne version.
@@ -73,11 +127,6 @@ class Store(context: Context) {
         get() = p.getLong("last_sync", 0)
         set(v) = p.edit().putLong("last_sync", v).apply()
 
-    /** Vrai une fois l'autorisation des notifications demandée : on ne la redemande plus au lancement. */
-    var notifAsked: Boolean
-        get() = p.getBoolean("notif_asked", false)
-        set(v) = p.edit().putBoolean("notif_asked", v).apply()
-
     var lastUpdateCheck: Long
         get() = p.getLong("last_update_check", 0)
         set(v) = p.edit().putLong("last_update_check", v).apply()
@@ -90,11 +139,17 @@ class Store(context: Context) {
     companion object {
         const val SERVER_URL = "https://tarkalys.com/snotch/api.php"
 
-        fun today(): String = SimpleDateFormat("yyyy-MM-dd", Locale.FRANCE).format(Date())
+        /** Heure de remise à zéro du jour (réglage), lue au premier Store créé. */
+        @Volatile var resetHour = 0
+
+        fun today(): String = SimpleDateFormat("yyyy-MM-dd", Locale.FRANCE)
+            .format(Date(System.currentTimeMillis() - resetHour * 3_600_000L))
 
         fun startOfDay(): Long = Calendar.getInstance().apply {
+            add(Calendar.HOUR_OF_DAY, -resetHour)
             set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            add(Calendar.HOUR_OF_DAY, resetHour)
         }.timeInMillis
 
         fun hhmm(minutes: Int): String = "%02d:%02d".format(minutes / 60, minutes % 60)

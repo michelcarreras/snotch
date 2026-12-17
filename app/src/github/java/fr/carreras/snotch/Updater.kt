@@ -69,7 +69,8 @@ object Updater {
         val local = installedVersion(ctx)
         if (remote <= local) return "Snotch est à jour (version $local)."
         if (!canInstall(ctx)) {
-            return "Version $remote disponible. Autorise Snotch à installer des applis pour la recevoir."
+            return ctx.tv("Version $remote disponible. Autorise Snotch à installer des applis pour la recevoir.",
+                "Version $remote disponible. Autorisez Snotch à installer des applications pour la recevoir.")
         }
         val apk = get(BASE + "snotch.apk")
         install(ctx, apk)
@@ -146,7 +147,7 @@ class InstallReceiver : BroadcastReceiver() {
             2, Notification.Builder(ctx, "update")
                 .setSmallIcon(ctx.resources.getIdentifier("ic_notif", "drawable", ctx.packageName))
                 .setContentTitle("Mise à jour de Snotch prête")
-                .setContentText("Touche pour l'installer.")
+                .setContentText(ctx.tv("Touche pour l'installer.", "Touchez pour l'installer."))
                 .setContentIntent(pi)
                 .setAutoCancel(true)
                 .build()
