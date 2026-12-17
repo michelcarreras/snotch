@@ -283,7 +283,10 @@ class MainActivity : Activity() {
     /** Une règle : nom, temps utilisé sur sa limite, plage, puis ses applis. Toucher ouvre son réglage. */
     private fun ruleBlock(col: LinearLayout, r: AppRule, usage: Map<String, Long>) {
         val box = column().apply {
-            setPadding(0, dp(16), 0, dp(4))
+            setPadding(dp(14), dp(14), dp(14), dp(10))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Ui.FIELD); setStroke(dp(1), Ui.INK); cornerRadius = dp(6).toFloat()
+            }
             setOnClickListener {
                 startActivity(Intent(this@MainActivity, RuleActivity::class.java).putExtra(AppsActivity.EXTRA_RULE, r.id))
             }
@@ -308,8 +311,7 @@ class MainActivity : Activity() {
         r.apps.sortedByDescending { usage[it] ?: 0L }.forEach { pkg ->
             appLine(box, pkg, Store.duration(usage[pkg] ?: 0L))
         }
-        col.addView(box)
-        col.rule(12)
+        col.addView(box, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
     }
 
     private fun groupTab(col: LinearLayout) {

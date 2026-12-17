@@ -15,6 +15,11 @@ class RuleActivity : Activity() {
     private lateinit var store: Store
     private lateinit var id: String
     private var nameField: EditText? = null
+    /** Réglages en cours de modification : rien n'est écrit avant « Enregistrer ». */
+    private var limit = 0
+    private var sched = Schedule(false, 22 * 60, 7 * 60, 0b1111111)
+    private var name = ""
+    private var loaded = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -24,33 +29,52 @@ class RuleActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        // Retour du choix des applis : la liste a pu changer.
-        if (store.rule(id) == null) { finish(); return }
+        // Retour du choix des applis : la liste a pu changer, pas les réglages en cours.
+        val r = store.rule(id) ?: run { finish(); return }
+        if (!loaded) { loaded = true; limit = r.limitMin; sched = r.schedule; name = r.name }
         render()
     }
 
     override fun onPause() {
-        saveName()
+        nameField?.text?.toString()?.let { name = it }
         super.onPause()
     }
 
-    private fun edit(f: (AppRule) -> Unit) {
-        val r = store.rule(id) ?: return
-        f(r)
-        store.saveRule(r)
+    private fun dirty(): Boolean {
+        val r = store.rule(id) ?: return false
+        val n = nameField?.text?.toString() ?: name
+        return n.trim() != r.name || limit != r.limitMin || sched != r.schedule
     }
 
-    private fun saveName() {
-        val n = nameField?.text?.toString()?.trim() ?: return
-        if (n.isNotEmpty() && store.rule(id)?.name != n) edit { it.name = n }
+    private fun save() {
+        val r = store.rule(id) ?: run { finish(); return }
+        val n = (nameField?.text?.toString() ?: name).trim()
+        if (n.isNotEmpty()) r.name = n
+        r.limitMin = limit
+        r.schedOn = sched.on; r.schedStart = sched.start; r.schedEnd = sched.end; r.schedDays = sched.days
+        store.saveRule(r)
+        nameField = null
+        finish()
     }
+
+    private fun leave() {
+        if (!dirty()) { finish(); return }
+        AlertDialog.Builder(this)
+            .setMessage(tv("Tu as modifié cette règle sans l'enregistrer. Quitter sans enregistrer ?",
+                "Vous avez modifié cette règle sans l'enregistrer. Quitter sans enregistrer ?"))
+            .setPositiveButton("Quitter") { _, _ -> nameField = null; finish() }
+            .setNegativeButton("Rester", null)
+            .show()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() = leave()
 
     private fun render() {
         val r = store.rule(id) ?: return
-        val col = page()
-        col.title("Règle")
-        col.label("Nom", 18)
-        nameField = col.field("Ex. Réseaux sociaux", r.name, top = 8)
+        val col = page("Règle", action = "Enregistrer" to { save() }, onBack = { leave() })
+        col.label("Nom", 10)
+        nameField = col.field("Ex. Réseaux sociaux", name, top = 8)
 
         col.label(if (r.apps.size > 1) "${r.apps.size} applis" else "Appli")
         if (r.apps.isEmpty()) col.text("Aucune appli dans cette règle.", 15f, Ui.MUTED, top = 8)
@@ -69,7 +93,7 @@ class RuleActivity : Activity() {
             col.addView(line)
         }
         col.wideButton("Changer les applis") {
-            saveName()
+            name = nameField?.text?.toString() ?: name
             startActivity(Intent(this, AppsActivity::class.java).putExtra(AppsActivity.EXTRA_RULE, id))
         }
 
@@ -79,13 +103,11 @@ class RuleActivity : Activity() {
             else "À zéro, l'appli reste fermée toute la journée.",
             14f, Ui.MUTED, top = 6
         )
-        limitEditor(col, r.limitMin, allowNone = true) { v -> edit { it.limitMin = v } }
+        limitEditor(col, limit, allowNone = true) { v -> limit = v }
 
         col.label("Plage bloquée")
         col.text("Pendant ce créneau, ces applis sont fermées quel que soit le temps restant.", 14f, Ui.MUTED, top = 6)
-        scheduleEditor(col, r.schedule) { s ->
-            edit { it.schedOn = s.on; it.schedStart = s.start; it.schedEnd = s.end; it.schedDays = s.days }
-        }
+        scheduleEditor(col, sched) { s -> sched = s }
 
         if (store.inGroup) {
             col.text(tv("Les règles de tes groupes s'ajoutent à celle-ci : c'est la plus stricte qui bloque.",

@@ -2,8 +2,6 @@ package fr.carreras.snotch
 
 import android.app.Activity
 import android.os.Bundle
-import android.widget.ImageView
-import android.widget.TextView
 
 /** Temps d'écran d'une seule appli : même graphique que l'onglet Temps. */
 class StatsActivity : Activity() {
@@ -27,15 +25,7 @@ class StatsActivity : Activity() {
     }
 
     private fun render() {
-        val col = page()
-        val r = row()
-        r.addView(ImageView(this).apply { setImageDrawable(Apps.icon(this@StatsActivity, pkg)) },
-            android.widget.LinearLayout.LayoutParams(dp(36), dp(36)))
-        r.addView(TextView(this).apply {
-            text = Apps.label(this@StatsActivity, pkg); textSize = 26f
-            setTextColor(Ui.INK); typeface = Ui.DISPLAY; isSingleLine = true
-        }, android.widget.LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(12) })
-        col.addView(r, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+        val col = page(Apps.label(this, pkg))
         Stats.build(this, col, state, pkg) { render() }
     }
 }

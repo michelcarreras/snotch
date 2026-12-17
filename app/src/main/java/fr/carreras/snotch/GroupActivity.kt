@@ -66,9 +66,8 @@ class GroupActivity : Activity() {
     // ---------- mes groupes, créer ou rejoindre ----------
 
     private fun renderList() {
-        val col = page()
+        val col = page("Groupes")
         val groups = store.groups
-        col.title("Groupes")
         col.text("Un temps d'écran commun pour tout le groupe. Quand quelqu'un force un blocage, les autres reçoivent une notification. Tu peux être dans plusieurs groupes, chacun avec ses règles."
             .let { tv(it, "Un temps d'écran commun pour tout le groupe. Quand quelqu'un force un blocage, les autres reçoivent une notification. Vous pouvez être dans plusieurs groupes, chacun avec ses règles.") },
             15f, Ui.MUTED, top = 6)
@@ -195,10 +194,9 @@ class GroupActivity : Activity() {
     }
 
     private fun renderGroup(ref: GroupRef) {
-        val col = page()
+        val col = page(ref.name)
         val st = ref.st
         val g = st?.optJSONObject("group")
-        col.title(ref.name)
         if (st == null || g == null) {
             col.text("Connexion au serveur…", 15f, Ui.MUTED, top = 8)
             col.wideButton("Réessayer") { refresh() }
@@ -283,8 +281,8 @@ class GroupActivity : Activity() {
 
     private fun renderEdit(ref: GroupRef) {
         val e = editing ?: return
-        val col = page()
-        col.title("Règles de ${ref.name}")
+        val col = page("Règles de ${ref.name}", action = "Enregistrer" to { saveRules(ref, e) },
+            onBack = { editing = null; render() })
         col.label("Temps commun par jour")
         col.text("Cumulé sur tous les membres. À zéro, les applis surveillées restent fermées toute la journée.", 14f, Ui.MUTED, top = 6)
         limitEditor(col, e.optInt("limit_min", 120), allowNone = false) { e.put("limit_min", it) }
@@ -298,8 +296,7 @@ class GroupActivity : Activity() {
                 .put("sched_end", s.end).put("sched_days", s.days)
         }
 
-        col.wideButton("Enregistrer", primary = true, top = 28) { saveRules(ref, e) }
-        col.wideButton("Annuler", top = 10) { editing = null; render() }
+        col.wideButton("Annuler", top = 28) { editing = null; render() }
     }
 
     private fun saveRules(ref: GroupRef, e: JSONObject) {

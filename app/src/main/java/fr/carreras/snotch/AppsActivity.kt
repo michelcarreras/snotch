@@ -47,9 +47,8 @@ class AppsActivity : Activity() {
         }
 
         val root = column().apply {
-            setPadding(dp(22), dp(4), dp(22), dp(16))
+            setPadding(dp(22), dp(8), dp(22), dp(16))
         }
-        root.title(if (pomo) "Applis autorisées" else rule?.let { "Applis : ${it.name}" } ?: "Nouvelle règle")
         if (pomo) root.text(tv("Pendant un pomodoro, tout est fermé sauf ces applis (et le téléphone et les SMS, si tu les as laissés).",
             "Pendant un pomodoro, tout est fermé sauf ces applications (et le téléphone et les SMS, si vous les avez laissés)."), 14f, Ui.MUTED, top = 4)
         else if (rule == null) root.text(tv("Coche une appli pour lui donner sa propre limite, ou plusieurs pour qu'elles partagent la même.",
@@ -67,16 +66,18 @@ class AppsActivity : Activity() {
         list.adapter = adapter
         root.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
             .apply { topMargin = dp(8) })
-        root.wideButton(if (!pomo && rule == null) "Suivant" else "Enregistrer", primary = true) {
-            if (pomo) { store.pomoAllowed = selected.toSet(); finish() } else save()
-        }
+        val head = backBar(
+            if (pomo) "Applis autorisées" else rule?.let { "Applis : ${it.name}" } ?: "Nouvelle règle",
+            (if (!pomo && rule == null) "Suivant" else "Enregistrer") to {
+                if (pomo) { store.pomoAllowed = selected.toSet(); finish() } else save()
+            })
         // fitsSystemWindows sur la colonne écraserait son padding : on le met sur le conteneur.
         setContentView(android.widget.FrameLayout(this).apply {
             setBackgroundColor(Ui.PAPER)
             fitsSystemWindows = true
             addView(android.widget.LinearLayout(this@AppsActivity).apply {
                 orientation = android.widget.LinearLayout.VERTICAL
-                addView(backBar())
+                addView(head)
                 addView(root, android.widget.LinearLayout.LayoutParams(-1, 0, 1f))
             }, android.widget.FrameLayout.LayoutParams(-1, -1))
         })
