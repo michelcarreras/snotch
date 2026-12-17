@@ -1,11 +1,8 @@
 package fr.carreras.snotch
 
-import android.Manifest
 import android.app.Activity
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -30,11 +27,13 @@ class MainActivity : Activity() {
         // Avant l'accueil, c'est lui qui demande les autorisations, notifications comprises.
         // Qui a déjà donné l'accès aux données d'usage avait déjà installé l'appli : pas d'accueil.
         if (!store.onboarded && Usage.hasPermission(this)) store.onboarded = true
-        if (store.onboarded && (Guard.NOTIFICATIONS_AT_START || store.inGroup) && Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-        }
+        // Une seule demande au lancement ; ensuite l'écran Groupe propose de les réactiver.
+        if (store.onboarded && (Guard.NOTIFICATIONS_AT_START || store.inGroup) && !store.notifAsked) Notif.ask(this)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        Notif.onResult(this, requestCode, grantResults)
     }
 
     override fun onResume() {
