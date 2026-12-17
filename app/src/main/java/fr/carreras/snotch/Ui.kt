@@ -26,16 +26,55 @@ import fr.carreras.snotch.Ui.BODY_BOLD
 
 /** Petite boîte à outils pour construire les écrans en code, sans XML ni dépendance. */
 object Ui {
-    val PAPER = Color.parseColor("#F4F1EA")
-    val INK = Color.parseColor("#1C1B18")
-    val MUTED = Color.parseColor("#77736A")
-    val LINE = Color.parseColor("#D9D4C7")
-    val ACCENT = Color.parseColor("#E4572E")
+    // Couleurs du thème courant : réécrites par apply() au début de chaque écran.
+    var PAPER = Color.parseColor("#F4F1EA")
+    var INK = Color.parseColor("#1C1B18")
+    var MUTED = Color.parseColor("#77736A")
+    var LINE = Color.parseColor("#D9D4C7")
+    var ACCENT = Color.parseColor("#E4572E")
+    var FIELD = Color.WHITE
+    var OK = Color.parseColor("#2E7D4F")
+    /** Fond de l'écran de blocage, toujours sombre. */
+    val DARK = Color.parseColor("#1C1B18")
+
+    fun isDark(ctx: Context): Boolean = when (Store(ctx).theme) {
+        1 -> false
+        2 -> true
+        else -> ctx.resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
+    }
+
+    /** Choisit les couleurs (clair ou sombre) et peint fenêtre et barres système. À appeler avant de construire l'écran. */
+    fun applyTheme(a: Activity) {
+        val dark = isDark(a)
+        if (dark) {
+            PAPER = Color.parseColor("#17160F"); INK = Color.parseColor("#F1EEE6")
+            MUTED = Color.parseColor("#A29D90"); LINE = Color.parseColor("#3A382F")
+            ACCENT = Color.parseColor("#F06A3F"); FIELD = Color.parseColor("#26241D")
+            OK = Color.parseColor("#5CBF86")
+        } else {
+            PAPER = Color.parseColor("#F4F1EA"); INK = Color.parseColor("#1C1B18")
+            MUTED = Color.parseColor("#77736A"); LINE = Color.parseColor("#D9D4C7")
+            ACCENT = Color.parseColor("#E4572E"); FIELD = Color.WHITE
+            OK = Color.parseColor("#2E7D4F")
+        }
+        val w = a.window
+        w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(PAPER))
+        w.statusBarColor = PAPER
+        w.navigationBarColor = PAPER
+        val light = if (dark) 0 else
+            android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        @Suppress("DEPRECATION")
+        w.decorView.systemUiVisibility = light
+    }
 
     val DISPLAY: Typeface = Typeface.create("serif", Typeface.BOLD)
     val BODY: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
     val BODY_BOLD: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
 }
+
+    /** Un texte en deux formes : tutoiement (par défaut) ou vouvoiement, selon le réglage. */
+    fun Context.tv(tu: String, vous: String): String = if (Store(this).formal) vous else tu
 
     fun Context.dp(v: Int): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
@@ -63,6 +102,7 @@ object Ui {
      * back = flèche de retour en haut ; bottom = barre fixe en bas (onglets).
      */
     fun Activity.page(back: Boolean = true, bottom: View? = null): LinearLayout {
+        Ui.applyTheme(this)
         val scroll = ScrollView(this).apply { isFillViewport = true }
         val col = column().apply { setPadding(dp(22), dp(if (back) 4 else 18), dp(22), dp(40)) }
         scroll.addView(col)
@@ -171,7 +211,7 @@ object Ui {
             inputType = if (numeric) InputType.TYPE_CLASS_NUMBER
             else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             background = GradientDrawable().apply {
-                setColor(Color.WHITE); setStroke(context.dp(1), LINE); cornerRadius = context.dp(3).toFloat()
+                setColor(Ui.FIELD); setStroke(context.dp(1), LINE); cornerRadius = context.dp(3).toFloat()
             }
             setPadding(context.dp(12), context.dp(12), context.dp(12), context.dp(12))
         }

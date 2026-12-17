@@ -38,7 +38,7 @@ class RulesActivity : Activity() {
             top = 8
         )
         if (store.inGroup) {
-            col.text("Tant que tu es dans un groupe, c'est la limite commune du groupe qui compte.", 14f, Ui.ACCENT, top = 8)
+            col.text(tv("Tant que tu es dans un groupe, c'est la limite commune du groupe qui compte.", "Tant que vous êtes dans un groupe, c'est la limite commune du groupe qui compte."), 14f, Ui.ACCENT, top = 8)
         }
 
         // --- plage horaire ---
@@ -84,7 +84,7 @@ class RulesActivity : Activity() {
         )
 
         col.rule(28)
-        col.text("Quand une appli est bloquée, tu peux quand même l'ouvrir 5 minutes après un compte à rebours. Si tu es dans un groupe, les autres sont prévenus.", 14f, Ui.MUTED, top = 14)
+        col.text(tv("Quand une appli est bloquée, tu peux quand même l'ouvrir ${store.bypassMin} minutes après un compte à rebours (réglable dans les Paramètres). Si tu es dans un groupe, les autres sont prévenus.", "Quand une application est bloquée, vous pouvez quand même l'ouvrir ${store.bypassMin} minutes après un compte à rebours (réglable dans les Paramètres). Si vous êtes dans un groupe, les autres sont prévenus."), 14f, Ui.MUTED, top = 14)
     }
 
     private fun limitText() =
@@ -92,7 +92,7 @@ class RulesActivity : Activity() {
 
     private fun focusText() =
         if (Rules.focusActive(store)) "En cours jusqu'à ${Rules.clock(store.focusUntil)}."
-        else "Bloque tout de suite les applis choisies, sans toucher au temps du jour."
+        else tv("Bloque tout de suite les applis choisies, sans toucher au temps du jour.", "Bloquez tout de suite les applications choisies, sans toucher au temps du jour.")
 
     private fun startFocus(min: Int, info: TextView) {
         store.focusUntil = System.currentTimeMillis() + min * 60_000L

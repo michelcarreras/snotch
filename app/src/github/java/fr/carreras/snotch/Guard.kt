@@ -22,23 +22,30 @@ object Guard {
     fun steps(ctx: Context): List<Step> {
         val pkg = Uri.parse("package:${ctx.packageName}")
         val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
-        val list = ArrayList<Step>()
-        if (!Usage.hasPermission(ctx)) list += Step(
-            "Accès aux données d'utilisation : pour savoir quelle appli est ouverte et mesurer ton temps.",
-            "Autoriser l'accès"
-        ) { it.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
-        if (!Settings.canDrawOverlays(ctx)) list += Step(
-            "Affichage par-dessus les autres applis : pour faire passer l'écran de blocage devant.",
-            "Autoriser l'affichage"
-        ) { it.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg)) }
-        if (!Updater.canInstall(ctx)) list += Step(
-            "Installation d'applis : pour que Snotch se mette à jour tout seul.",
-            "Autoriser les mises à jour"
-        ) { it.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, pkg)) }
-        if (!pm.isIgnoringBatteryOptimizations(ctx.packageName)) list += Step(
-            "Batterie sans restriction : sinon le téléphone peut couper Snotch en arrière-plan.",
-            "Retirer la restriction"
-        ) { it.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg)) }
-        return list
+        return listOf(
+            Step(
+                ctx.tv("Snotch doit voir quelle appli est ouverte et mesurer ton temps : accès aux données d'utilisation.",
+                    "Snotch doit voir quelle application est ouverte et mesurer votre temps : accès aux données d'utilisation."),
+                "Autoriser l'accès",
+                Usage.hasPermission(ctx)
+            ) { it.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) },
+            Step(
+                ctx.tv("Pour faire passer l'écran de blocage devant les autres applis, Snotch doit pouvoir s'afficher par-dessus.",
+                    "Pour faire passer l'écran de blocage devant les autres applications, Snotch doit pouvoir s'afficher par-dessus."),
+                "Autoriser l'affichage",
+                Settings.canDrawOverlays(ctx)
+            ) { it.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg)) },
+            Step(
+                "Installation d'applis : pour que Snotch se mette à jour tout seul.",
+                "Autoriser les mises à jour",
+                Updater.canInstall(ctx)
+            ) { it.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, pkg)) },
+            Step(
+                ctx.tv("Batterie sans restriction : sinon le téléphone peut couper Snotch en arrière-plan.",
+                    "Batterie sans restriction : sinon le téléphone peut couper Snotch en arrière-plan."),
+                "Retirer la restriction",
+                pm.isIgnoringBatteryOptimizations(ctx.packageName)
+            ) { it.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg)) },
+        )
     }
 }

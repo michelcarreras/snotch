@@ -59,7 +59,9 @@ object Rules {
     /** null = autorisé. Sinon, la phrase affichée sur l'écran de blocage. */
     fun blockReason(ctx: Context, store: Store, pkg: String): String? {
         if (pkg !in store.blocked) return null
-        if (store.passUntil(pkg) > System.currentTimeMillis()) return null
+        // En mode strict, un contournement accordé avant la concentration ne la traverse pas.
+        val strictFocus = store.strictFocus && focusActive(store)
+        if (store.passUntil(pkg) > System.currentTimeMillis() && !strictFocus) return null
         if (focusActive(store)) {
             return "Session de concentration jusqu'à ${clock(store.focusUntil)}."
         }
@@ -71,7 +73,8 @@ object Rules {
             return when {
                 b.group -> "Le groupe a épuisé son temps du jour (${Store.duration(b.limitMs)})."
                 b.limitMs == 0L -> "Cette appli est bloquée toute la journée."
-                else -> "Tu as utilisé tes ${Store.duration(b.limitMs)} du jour."
+                else -> ctx.tv("Tu as utilisé tes ${Store.duration(b.limitMs)} du jour.",
+                    "Vous avez utilisé vos ${Store.duration(b.limitMs)} du jour.")
             }
         }
         return null
