@@ -167,18 +167,17 @@ class GroupActivity : Activity() {
 
     /** Une ligne cliquable par groupe : nom, membres, temps restant. */
     private fun groupLine(col: LinearLayout, g: GroupRef) {
-        val r = row().apply {
-            setPadding(0, dp(12), 0, dp(4))
-            setOnClickListener {
-                startActivity(Intent(this@GroupActivity, GroupActivity::class.java).putExtra(EXTRA_TOKEN, g.token))
-            }
+        val box = card {
+            startActivity(Intent(this@GroupActivity, GroupActivity::class.java).putExtra(EXTRA_TOKEN, g.token))
         }
+        val r = row()
         val texts = column()
         texts.text(g.name, 17f, Ui.INK, Ui.BODY_BOLD)
         texts.text(summary(g), 14f, Ui.MUTED, top = 2)
         r.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
         r.addView(TextView(this).apply { text = "›"; textSize = 24f; setTextColor(Ui.MUTED) })
-        col.addView(r)
+        box.addView(r)
+        col.addCard(box)
     }
 
     private fun summary(g: GroupRef): String {
@@ -287,8 +286,7 @@ class GroupActivity : Activity() {
 
     private fun renderEdit(ref: GroupRef) {
         val e = editing ?: return
-        val col = page("Règles de ${ref.name}", action = "Enregistrer" to { saveRules(ref, e) },
-            onBack = { editing = null; render() })
+        val col = page("Règles de ${ref.name}", onBack = { editing = null; render() })
         col.label("Temps commun par jour")
         col.text("Cumulé sur tous les membres, chacun sur les applis qu'il a choisies. À zéro, elles restent fermées toute la journée.", 14f, Ui.MUTED, top = 6)
         limitEditor(col, e.optInt("limit_min", 120), allowNone = false) { e.put("limit_min", it) }
@@ -302,7 +300,8 @@ class GroupActivity : Activity() {
                 .put("sched_end", s.end).put("sched_days", s.days)
         }
 
-        col.wideButton("Annuler", top = 28) { editing = null; render() }
+        col.wideButton("Enregistrer", primary = true, top = 28) { saveRules(ref, e) }
+        col.wideButton("Annuler", top = 10) { editing = null; render() }
     }
 
     private fun saveRules(ref: GroupRef, e: JSONObject) {

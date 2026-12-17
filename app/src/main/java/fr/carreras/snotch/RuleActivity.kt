@@ -72,7 +72,7 @@ class RuleActivity : Activity() {
 
     private fun render() {
         val r = store.rule(id) ?: return
-        val col = page("Règle", action = "Enregistrer" to { save() }, onBack = { leave() })
+        val col = page("Règle", onBack = { leave() })
         col.label("Nom", 10)
         nameField = col.field("Ex. Réseaux sociaux", name, top = 8)
 
@@ -114,6 +114,7 @@ class RuleActivity : Activity() {
                 "Les règles de vos groupes s'ajoutent à celle-ci : c'est la plus stricte qui bloque."), 14f, Ui.MUTED, top = 18)
         }
 
+        col.wideButton("Enregistrer", primary = true, top = 28) { save() }
         col.rule(28)
         col.wideButton("Supprimer cette règle", top = 16) {
             AlertDialog.Builder(this)
