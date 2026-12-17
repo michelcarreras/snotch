@@ -31,6 +31,48 @@ object Usage {
         return result
     }
 
+    /** ms au premier plan par nom de paquet entre deux instants. */
+    fun range(ctx: Context, from: Long, to: Long): Map<String, Long> = compute(ctx, from, to)
+
+    /**
+     * Temps au premier plan réparti dans les tranches délimitées par bounds (n+1 bornes pour n tranches).
+     * pkg = une seule appli ; sinon toutes, sauf celles de skip.
+     */
+    @Suppress("DEPRECATION")
+    fun buckets(ctx: Context, bounds: LongArray, pkg: String?, skip: Set<String>): LongArray {
+        val out = LongArray(bounds.size - 1)
+        val to = minOf(System.currentTimeMillis(), bounds.last())
+        if (to <= bounds.first()) return out
+        fun add(start: Long, end: Long) {
+            for (i in out.indices) {
+                val a = maxOf(start, bounds[i]); val b = minOf(end, bounds[i + 1])
+                if (b > a) out[i] += b - a
+            }
+        }
+        val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+        val events = usm.queryEvents(bounds.first(), to) ?: return out
+        val open = HashMap<String, Long>()
+        val e = UsageEvents.Event()
+        fun wanted(p: String) = if (pkg != null) p == pkg else p !in skip
+        while (events.hasNextEvent()) {
+            events.getNextEvent(e)
+            val p = e.packageName ?: continue
+            when (e.eventType) {
+                UsageEvents.Event.MOVE_TO_FOREGROUND -> if (!open.containsKey(p)) open[p] = e.timeStamp
+                UsageEvents.Event.MOVE_TO_BACKGROUND -> {
+                    val start = open.remove(p) ?: continue
+                    if (wanted(p)) add(start, e.timeStamp)
+                }
+                SCREEN_NON_INTERACTIVE -> {
+                    for ((q, start) in open) if (wanted(q)) add(start, e.timeStamp)
+                    open.clear()
+                }
+            }
+        }
+        for ((q, start) in open) if (wanted(q)) add(start, to)
+        return out
+    }
+
     @Suppress("DEPRECATION")
     private fun compute(ctx: Context, from: Long, to: Long): Map<String, Long> {
         val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager

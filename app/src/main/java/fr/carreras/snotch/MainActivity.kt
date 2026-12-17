@@ -305,14 +305,17 @@ class MainActivity : Activity() {
         }
     }
 
+    private val stats = Stats.State()
+
     private fun timeTab(col: LinearLayout) {
-        val usage = Usage.today(this)
-        val skip = Apps.launchers(this) + packageName + "com.android.systemui"
-        val top = usage.filterKeys { it !in skip }.entries.sortedByDescending { it.value }
-        col.label("Aujourd'hui", 22)
-        col.text(Store.duration(top.sumOf { it.value }), 40f, Ui.INK, Ui.DISPLAY, 6)
+        val b = Stats.build(this, col, stats, null) { render() }
+        val skip = Stats.skipSet(this)
+        val to = minOf(System.currentTimeMillis(), b.last())
+        val top = Usage.range(this, b.first(), to).filterKeys { it !in skip }
+            .entries.sortedByDescending { it.value }
+        col.label(if (stats.week) "Sur la semaine" else "Par appli", 24)
         if (top.isEmpty()) col.text("Rien à afficher pour l'instant.", 15f, Ui.MUTED, top = 8)
-        top.forEach { (pkg, ms) -> appLine(col, pkg, Store.duration(ms)) }
+        top.forEach { (pkg, ms) -> appLine(col, pkg, Store.duration(ms)).setOnClickListener { Stats.open(this, pkg) } }
     }
 
     override fun onPause() {
@@ -346,7 +349,7 @@ class MainActivity : Activity() {
 
     private fun pkgUri(): Uri = Uri.parse("package:$packageName")
 
-    private fun appLine(col: LinearLayout, pkg: String, right: String) {
+    private fun appLine(col: LinearLayout, pkg: String, right: String): View {
         val r = row()
         r.setPadding(0, dp(10), 0, 0)
         val icon = ImageView(this).apply { setImageDrawable(Apps.icon(this@MainActivity, pkg)) }
@@ -362,5 +365,6 @@ class MainActivity : Activity() {
         }
         r.addView(t)
         col.addView(r)
+        return r
     }
 }
