@@ -75,6 +75,39 @@ function rules(array $in): array {
     ];
 }
 
+/**
+ * Choix d'applis envoyé par l'appli : 'watched' (applis surveillées), 'all' (tout le téléphone) ou
+ * 'some' (une sélection), avec les noms des applis concernées. null si l'appli ne l'envoie pas (version ancienne).
+ */
+function scope(array $in): ?array {
+    $mode = $in['scope'] ?? null;
+    if (!in_array($mode, ['watched', 'all', 'some'], true)) return null;
+    $apps = [];
+    if ($mode !== 'all' && is_array($in['apps'] ?? null)) {
+        foreach ($in['apps'] as $a) {
+            if (!is_string($a)) continue;
+            $a = clean($a, 40);
+            if ($a !== '' && !in_array($a, $apps, true)) $apps[] = $a;
+            if (count($apps) >= 40) break;
+        }
+    }
+    $json = json_encode($apps, JSON_UNESCAPED_UNICODE);
+    while (strlen($json) > 2000) { array_pop($apps); $json = json_encode($apps, JSON_UNESCAPED_UNICODE); }
+    return ['scope' => $mode, 'apps' => $json];
+}
+
+function saveScope(PDO $db, array $m, array $s): void {
+    $db->prepare('UPDATE sn_members SET scope = ?, apps = ? WHERE token = ?')->execute([$s['scope'], $s['apps'], $m['token']]);
+}
+
+/** « Instagram, TikTok et 3 autres » pour l'historique, qui garde 160 caractères. */
+function appList(array $apps): string {
+    if (!$apps) return 'aucune appli';
+    $shown = array_slice($apps, 0, 3);
+    $rest = count($apps) - count($shown);
+    return implode(', ', $shown) . ($rest > 0 ? ' et ' . $rest . ' autre' . ($rest > 1 ? 's' : '') : '');
+}
+
 function hhmm(int $m): string { return sprintf('%02d:%02d', intdiv($m, 60), $m % 60); }
 
 function event(PDO $db, array $m, string $text): void {
@@ -92,11 +125,17 @@ function status(PDO $db, array $m, string $day): array {
     // Code d'invitation en cours, visible par tous les membres ; vide s'il a expiré.
     if ($group['invite_until'] <= time()) { $group['invite'] = ''; $group['invite_until'] = 0; }
 
-    $st = $db->prepare('SELECT m.id, m.name, COALESCE(u.minutes, 0) AS minutes, COALESCE(u.craved, 0) AS craved
+    $st = $db->prepare('SELECT m.id, m.name, m.scope, m.apps, COALESCE(u.minutes, 0) AS minutes, COALESCE(u.craved, 0) AS craved
         FROM sn_members m LEFT JOIN sn_usage u ON u.member_id = m.id AND u.day = ?
         WHERE m.group_code = ? ORDER BY m.joined_at');
     $st->execute([$day, $m['group_code']]);
-    $members = array_map(function ($r) { $r['minutes'] = (int)$r['minutes']; $r['craved'] = (int)$r['craved']; return $r; }, $st->fetchAll());
+    $members = array_map(function ($r) {
+        $r['minutes'] = (int)$r['minutes'];
+        $r['craved'] = (int)$r['craved'];
+        $apps = json_decode((string)$r['apps'], true);
+        $r['apps'] = is_array($apps) ? $apps : [];
+        return $r;
+    }, $st->fetchAll());
 
     $ev = $db->prepare('SELECT member_id AS member, name, text, created_at AS at FROM sn_events
         WHERE group_code = ? ORDER BY created_at DESC LIMIT 20');
@@ -140,8 +179,9 @@ switch ($action) {
         out(status($db, $m, $day) + ['token' => $m['token']]);
 
     case 'report':
-        // Seulement le temps total du jour et le nombre de craquages : jamais le détail par appli.
+        // Le temps total du jour, le nombre de craquages et les noms des applis qui comptent : jamais le temps par appli.
         $m = member($db, $in);
+        if ($s = scope($in)) saveScope($db, $m, $s);
         $minutes = max(0, min(24 * 60, (int)($in['minutes'] ?? 0)));
         $craved = max(0, min(999, (int)($in['craved'] ?? 0)));
         $db->prepare('DELETE FROM sn_usage WHERE member_id = ? AND day = ?')->execute([$m['id'], $day]);
@@ -175,6 +215,19 @@ switch ($action) {
         $text = 'a changé les règles : ' . $r['limit_min'] . ' min par jour';
         if ($r['sched_on']) $text .= ', plage bloquée de ' . hhmm($r['sched_start']) . ' à ' . hhmm($r['sched_end']);
         event($db, $m, $text);
+        out(status($db, $m, $day));
+
+    case 'scope':
+        // Chacun choisit les applis qui comptent pour lui dans ce groupe ; le groupe en est prévenu.
+        $m = member($db, $in);
+        $s = scope($in);
+        if (!$s) fail('Choix d\'applis manquant');
+        saveScope($db, $m, $s);
+        $apps = json_decode($s['apps'], true);
+        if ($s['scope'] === 'all') $text = 'limite désormais tout son téléphone';
+        elseif ($s['scope'] === 'watched') $text = 'limite désormais ses applis surveillées : ' . appList($apps);
+        else $text = 'limite désormais : ' . appList($apps);
+        event($db, $m, mb_substr($text, 0, 160));
         out(status($db, $m, $day));
 
     case 'leave':

@@ -245,8 +245,9 @@ class MainActivity : Activity() {
 
     private fun appsTab(col: LinearLayout) {
         val rules = store.rules
-        val none = store.blocked.isEmpty()
         val b = Rules.tightest(this, store, fresh = true)
+        // Sans règle perso, un groupe qui compte tout le téléphone ou une sélection donne quand même un temps.
+        val none = store.blocked.isEmpty() && b == null
         val focus = Rules.focusActive(store)
         col.label(if (b?.group == true) "Temps restant pour le groupe ${b.name}" else "Temps restant aujourd'hui", 22)
         val big = when {

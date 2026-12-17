@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -62,13 +63,15 @@ object Group {
         if (!store.inGroup) { done?.invoke(); return }
         val app = ctx.applicationContext
         io.execute {
-            // Seulement le total du jour et le nombre de craquages : jamais le détail par appli.
-            val minutes = runCatching { Usage.blockedToday(app, store, fresh = true) / 60_000 }.getOrDefault(0L)
+            // Le total du jour sur les applis qui comptent dans chaque groupe, le nombre de craquages
+            // et les noms de ces applis : jamais le temps passé sur une appli en particulier.
+            runCatching { Usage.today(app, fresh = true) }
             val craved = store.cravedToday
             val groups = store.groups
             for (g in groups) {
                 try {
-                    val body = JSONObject()
+                    val minutes = Rules.groupMineMs(app, store, g) / 60_000
+                    val body = scope(app, store, g)
                         .put("action", "report")
                         .put("token", g.token)
                         .put("day", Store.today())
@@ -80,6 +83,28 @@ object Group {
             }
             store.lastSync = System.currentTimeMillis()
             done?.let { main.post(it) }
+        }
+    }
+
+    /** Mon choix d'applis pour ce groupe, tel que les autres membres le voient. */
+    private fun scope(ctx: Context, store: Store, g: GroupRef): JSONObject = JSONObject()
+        .put("scope", g.scope)
+        .put("apps", JSONArray(Rules.groupLabels(ctx, store, g)))
+
+    /** Enregistre mon nouveau choix d'applis sur le serveur ; le groupe en est prévenu. */
+    fun pushScope(ctx: Context, token: String, done: (String?) -> Unit) {
+        val store = Store(ctx)
+        val g = store.group(token) ?: return done(null)
+        val app = ctx.applicationContext
+        io.execute {
+            val err = try {
+                val body = scope(app, store, g).put("action", "scope").put("token", token).put("day", Store.today())
+                keep(app, store, token, call(store.serverUrl, body), named = false)
+                null
+            } catch (e: Exception) {
+                e.message ?: e.javaClass.simpleName
+            }
+            main.post { done(err) }
         }
     }
 
