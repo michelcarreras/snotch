@@ -1,0 +1,132 @@
+package fr.carreras.snotch
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Calendar
+
+/** Plage horaire : minutes depuis minuit, jours en bits (bit 0 = lundi ... bit 6 = dimanche). */
+data class Schedule(val on: Boolean, val start: Int, val end: Int, val days: Int) {
+
+    fun active(now: Calendar = Calendar.getInstance()): Boolean {
+        if (!on) return false
+        val minutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+        // Calendar : dimanche = 1 ... samedi = 7  →  lundi = 0 ... dimanche = 6
+        val day = (now.get(Calendar.DAY_OF_WEEK) + 5) % 7
+        return if (start <= end) {
+            minutes in start until end && days and (1 shl day) != 0
+        } else {
+            // plage qui passe minuit : la partie après minuit appartient à la veille
+            val yesterday = (day + 6) % 7
+            (minutes >= start && days and (1 shl day) != 0) ||
+                (minutes < end && days and (1 shl yesterday) != 0)
+        }
+    }
+
+    /** « de 22:00 à 07:00 », suivi des jours s'ils ne sont pas tous cochés. */
+    fun describe(): String {
+        val base = "de ${Store.hhmm(start)} à ${Store.hhmm(end)}"
+        if (days == 0b1111111) return base
+        if (days == 0b0011111) return "$base en semaine"
+        if (days == 0b1100000) return "$base le week-end"
+        val names = listOf("lun", "mar", "mer", "jeu", "ven", "sam", "dim")
+        return base + " (" + names.filterIndexed { i, _ -> days and (1 shl i) != 0 }.joinToString(", ") + ")"
+    }
+}
+
+/**
+ * Une règle perso : une appli seule ou plusieurs applis ensemble, avec une limite par jour
+ * (cumulée sur ses applis) et une plage horaire.
+ */
+class AppRule(
+    val id: String,
+    var name: String,
+    var apps: MutableSet<String>,
+    /** Minutes par jour, cumulées sur les applis de la règle. -1 = pas de limite, 0 = bloquées toute la journée. */
+    var limitMin: Int,
+    var schedOn: Boolean,
+    var schedStart: Int,
+    var schedEnd: Int,
+    var schedDays: Int,
+) {
+    val schedule get() = Schedule(schedOn, schedStart, schedEnd, schedDays)
+    val hasLimit get() = limitMin >= 0
+
+    fun toJson(): JSONObject = JSONObject()
+        .put("id", id).put("name", name).put("apps", JSONArray(apps.toList()))
+        .put("limit", limitMin).put("sched_on", schedOn).put("sched_start", schedStart)
+        .put("sched_end", schedEnd).put("sched_days", schedDays)
+
+    companion object {
+        fun newId() = "r" + System.currentTimeMillis().toString(36) + (0..999).random()
+
+        fun blank() = AppRule(newId(), "", mutableSetOf(), 30, false, 22 * 60, 7 * 60, 0b1111111)
+
+        fun fromJson(o: JSONObject): AppRule {
+            val a = o.optJSONArray("apps") ?: JSONArray()
+            return AppRule(
+                o.optString("id").ifEmpty { newId() },
+                o.optString("name"),
+                (0 until a.length()).map { a.getString(it) }.toMutableSet(),
+                o.optInt("limit", 30),
+                o.optBoolean("sched_on", false),
+                o.optInt("sched_start", 22 * 60),
+                o.optInt("sched_end", 7 * 60),
+                o.optInt("sched_days", 0b1111111),
+            )
+        }
+
+        fun listFrom(raw: String): List<AppRule> = runCatching {
+            val a = JSONArray(raw)
+            (0 until a.length()).map { fromJson(a.getJSONObject(it)) }
+        }.getOrDefault(emptyList())
+
+        fun listTo(list: List<AppRule>): String = JSONArray(list.map { it.toJson() }).toString()
+    }
+}
+
+/** Un groupe rejoint : le jeton de membre et le dernier état reçu du serveur (JSON brut). */
+class GroupRef(val token: String, var status: String, var lastEvent: Long) {
+
+    /** Dernier état reçu, ou null tant que le serveur n'a pas répondu. */
+    val st: JSONObject? get() = runCatching { JSONObject(status) }.getOrNull()
+    private val g: JSONObject? get() = st?.optJSONObject("group")
+
+    val name: String get() = g?.optString("name")?.ifEmpty { null } ?: "Groupe"
+    val code: String get() = g?.optString("code") ?: ""
+    val limitMin: Int get() = g?.optInt("limit_min", -1) ?: -1
+    val schedule: Schedule get() = Schedule(
+        (g?.optInt("sched_on") ?: 0) != 0,
+        g?.optInt("sched_start", 22 * 60) ?: (22 * 60),
+        g?.optInt("sched_end", 7 * 60) ?: (7 * 60),
+        g?.optInt("sched_days", 0b1111111) ?: 0b1111111,
+    )
+    val memberCount: Int get() = st?.optJSONArray("members")?.length() ?: 0
+
+    /** Minutes utilisées aujourd'hui par les autres membres (0 si l'état date d'un autre jour). */
+    fun othersMinutes(): Long {
+        val s = st ?: return 0
+        if (s.optString("day") != Store.today()) return 0
+        val me = s.optString("me")
+        val members = s.optJSONArray("members") ?: return 0
+        var total = 0L
+        for (i in 0 until members.length()) {
+            val m = members.getJSONObject(i)
+            if (m.optString("id") != me) total += m.optLong("minutes")
+        }
+        return total
+    }
+
+    fun toJson(): JSONObject = JSONObject().put("token", token).put("status", status).put("last_event", lastEvent)
+
+    companion object {
+        fun listFrom(raw: String): List<GroupRef> = runCatching {
+            val a = JSONArray(raw)
+            (0 until a.length()).map {
+                val o = a.getJSONObject(it)
+                GroupRef(o.getString("token"), o.optString("status"), o.optLong("last_event"))
+            }
+        }.getOrDefault(emptyList())
+
+        fun listTo(list: List<GroupRef>): String = JSONArray(list.map { it.toJson() }).toString()
+    }
+}

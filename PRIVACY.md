@@ -13,7 +13,7 @@ L'appli ne contient ni publicité, ni outil de mesure d'audience, ni bibliothèq
 Le mode groupe est facultatif. Si tu rejoins ou crées un groupe, l'appli envoie au serveur de Snotch :
 
 - le prénom ou pseudo que tu as choisi ;
-- le nom du groupe et le temps commun, si tu crées le groupe ;
+- le nom du groupe et ses règles (temps commun, plage horaire), si tu crées le groupe ou modifies ses règles ;
 - chaque jour, le nombre de minutes passées sur les applis que tu as choisi de bloquer ;
 - le nom de l'appli quand tu forces un blocage.
 

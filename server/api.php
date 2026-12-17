@@ -59,6 +59,16 @@ $db->exec('CREATE TABLE IF NOT EXISTS sn_events (
     name VARCHAR(40) NOT NULL, text VARCHAR(160) NOT NULL, created_at INT NOT NULL)');
 $db->exec('CREATE TABLE IF NOT EXISTS sn_fails (who VARCHAR(64) NOT NULL, failed_at INT NOT NULL)');
 
+// Règles du groupe ajoutées en 1.4 : plage horaire commune. Colonnes ajoutées aux bases existantes.
+try {
+    $db->query('SELECT sched_on FROM sn_groups LIMIT 1');
+} catch (Exception $e) {
+    foreach (['sched_on INT NOT NULL DEFAULT 0', 'sched_start INT NOT NULL DEFAULT 1320',
+              'sched_end INT NOT NULL DEFAULT 420', 'sched_days INT NOT NULL DEFAULT 127'] as $col) {
+        $db->exec("ALTER TABLE sn_groups ADD COLUMN $col");
+    }
+}
+
 // Ouvert dans un navigateur : simple test que PHP et la base fonctionnent.
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     $n = (int)$db->query('SELECT COUNT(*) FROM sn_groups')->fetchColumn();
@@ -89,17 +99,31 @@ function addMember(PDO $db, string $code, string $name): array {
     return $m;
 }
 
+/** Règles envoyées par l'appli : limite commune et plage horaire (minutes depuis minuit, bits lundi..dimanche). */
+function rules(array $in): array {
+    $minutes = function ($v, int $def): int { return is_numeric($v) ? max(0, min(24 * 60 - 1, (int)$v)) : $def; };
+    return [
+        'limit_min' => max(0, min(24 * 60, (int)($in['limit_min'] ?? 120))),
+        'sched_on' => empty($in['sched_on']) ? 0 : 1,
+        'sched_start' => $minutes($in['sched_start'] ?? null, 22 * 60),
+        'sched_end' => $minutes($in['sched_end'] ?? null, 7 * 60),
+        'sched_days' => max(0, min(127, (int)($in['sched_days'] ?? 127))),
+    ];
+}
+
+function hhmm(int $m): string { return sprintf('%02d:%02d', intdiv($m, 60), $m % 60); }
+
 function event(PDO $db, array $m, string $text): void {
     $db->prepare('INSERT INTO sn_events (id, group_code, member_id, name, text, created_at) VALUES (?, ?, ?, ?, ?, ?)')
        ->execute([rid(12), $m['group_code'], $m['id'], $m['name'], $text, time()]);
 }
 
 function status(PDO $db, array $m, string $day): array {
-    $g = $db->prepare('SELECT code, name, limit_min FROM sn_groups WHERE code = ?');
+    $g = $db->prepare('SELECT code, name, limit_min, sched_on, sched_start, sched_end, sched_days FROM sn_groups WHERE code = ?');
     $g->execute([$m['group_code']]);
     $group = $g->fetch();
     if (!$group) fail('Groupe introuvable', 404);
-    $group['limit_min'] = (int)$group['limit_min'];
+    foreach (['limit_min', 'sched_on', 'sched_start', 'sched_end', 'sched_days'] as $k) $group[$k] = (int)$group[$k];
 
     $st = $db->prepare('SELECT m.id, m.name, COALESCE(u.minutes, 0) AS minutes
         FROM sn_members m LEFT JOIN sn_usage u ON u.member_id = m.id AND u.day = ?
@@ -122,9 +146,11 @@ switch ($action) {
         $name = clean((string)($in['name'] ?? ''), 40);
         if ($name === '') fail('Prénom manquant');
         $code = rid(6);
-        $limit = max(0, min(24 * 60, (int)($in['limit_min'] ?? 120)));
-        $db->prepare('INSERT INTO sn_groups (code, name, limit_min, created_at) VALUES (?, ?, ?, ?)')
-           ->execute([$code, clean((string)($in['group_name'] ?? 'Mon groupe'), 60) ?: 'Mon groupe', $limit, time()]);
+        $r = rules($in);
+        $db->prepare('INSERT INTO sn_groups (code, name, limit_min, sched_on, sched_start, sched_end, sched_days, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+           ->execute([$code, clean((string)($in['group_name'] ?? 'Mon groupe'), 60) ?: 'Mon groupe',
+               $r['limit_min'], $r['sched_on'], $r['sched_start'], $r['sched_end'], $r['sched_days'], time()]);
         $m = addMember($db, $code, $name);
         out(status($db, $m, $day) + ['token' => $m['token']]);
 
@@ -160,6 +186,17 @@ switch ($action) {
         $app = clean((string)($in['app'] ?? 'une appli'), 60);
         event($db, $m, "a craqué sur $app");
         out(['ok' => true]);
+
+    case 'rules':
+        // N'importe quel membre peut changer les règles ; le groupe en est prévenu.
+        $m = member($db, $in);
+        $r = rules($in);
+        $db->prepare('UPDATE sn_groups SET limit_min = ?, sched_on = ?, sched_start = ?, sched_end = ?, sched_days = ? WHERE code = ?')
+           ->execute([$r['limit_min'], $r['sched_on'], $r['sched_start'], $r['sched_end'], $r['sched_days'], $m['group_code']]);
+        $text = 'a changé les règles : ' . $r['limit_min'] . ' min par jour';
+        if ($r['sched_on']) $text .= ', plage bloquée de ' . hhmm($r['sched_start']) . ' à ' . hhmm($r['sched_end']);
+        event($db, $m, $text);
+        out(status($db, $m, $day));
 
     case 'leave':
         $m = member($db, $in);

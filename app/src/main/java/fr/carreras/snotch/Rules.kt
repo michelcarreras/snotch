@@ -1,58 +1,44 @@
 package fr.carreras.snotch
 
 import android.content.Context
-import org.json.JSONObject
 import java.util.Calendar
 
-/** Décide si une appli doit être bloquée maintenant, et pourquoi. */
+/**
+ * Décide si une appli doit être bloquée maintenant, et pourquoi.
+ * Tout s'additionne : chaque règle perso et chaque groupe peut bloquer, la plus stricte l'emporte.
+ */
 object Rules {
 
-    class Budget(val usedMs: Long, val limitMs: Long, val group: Boolean) {
+    /**
+     * Un temps du jour à ne pas dépasser. Pour une règle perso : temps cumulé sur ses applis.
+     * Pour un groupe : temps de tout le monde sur leurs applis surveillées, contre la limite commune.
+     */
+    class Budget(val name: String, val usedMs: Long, val limitMs: Long, val group: Boolean, val apps: Set<String>) {
         val remainingMs: Long get() = (limitMs - usedMs).coerceAtLeast(0)
         val exhausted: Boolean get() = usedMs >= limitMs
     }
 
-    /**
-     * Budget du jour. En solo : temps cumulé sur les applis bloquées contre la limite perso.
-     * En groupe : temps de tout le monde contre la limite commune (comme Snitch).
-     */
-    fun budget(ctx: Context, store: Store, fresh: Boolean = false): Budget {
-        val mine = Usage.blockedToday(ctx, store, fresh)
-        if (store.inGroup) {
-            val st = runCatching { JSONObject(store.groupStatus) }.getOrNull()
-            if (st != null && st.optString("day") == Store.today()) {
-                val me = st.optString("me")
-                val limit = st.optJSONObject("group")?.optInt("limit_min", -1) ?: -1
-                if (limit >= 0) {
-                    var others = 0L
-                    val members = st.optJSONArray("members")
-                    if (members != null) for (i in 0 until members.length()) {
-                        val m = members.getJSONObject(i)
-                        if (m.optString("id") != me) others += m.optLong("minutes") * 60_000
-                    }
-                    return Budget(mine + others, limit * 60_000L, true)
-                }
-            }
-        }
-        return Budget(mine, store.dailyLimitMin * 60_000L, false)
+    fun ruleBudget(ctx: Context, r: AppRule, fresh: Boolean = false): Budget? {
+        if (!r.hasLimit) return null
+        val t = Usage.today(ctx, fresh)
+        return Budget(r.name, r.apps.sumOf { t[it] ?: 0L }, r.limitMin * 60_000L, false, r.apps)
     }
 
-    fun inSchedule(store: Store, now: Calendar = Calendar.getInstance()): Boolean {
-        if (!store.scheduleOn) return false
-        val minutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
-        // Calendar : dimanche = 1 ... samedi = 7  →  lundi = 0 ... dimanche = 6
-        val day = (now.get(Calendar.DAY_OF_WEEK) + 5) % 7
-        val start = store.scheduleStart
-        val end = store.scheduleEnd
-        return if (start <= end) {
-            minutes in start until end && store.scheduleDays and (1 shl day) != 0
-        } else {
-            // plage qui passe minuit : la partie après minuit appartient à la veille
-            val yesterday = (day + 6) % 7
-            (minutes >= start && store.scheduleDays and (1 shl day) != 0) ||
-                (minutes < end && store.scheduleDays and (1 shl yesterday) != 0)
-        }
+    fun groupBudget(ctx: Context, store: Store, g: GroupRef, fresh: Boolean = false): Budget? {
+        val limit = g.limitMin
+        if (limit < 0) return null
+        val mine = Usage.blockedToday(ctx, store, fresh)
+        return Budget(g.name, mine + g.othersMinutes() * 60_000, limit * 60_000L, true, store.blocked)
     }
+
+    /** Tous les budgets du jour : règles perso avec limite, puis groupes. */
+    fun budgets(ctx: Context, store: Store, fresh: Boolean = false): List<Budget> =
+        store.rules.filter { it.apps.isNotEmpty() }.mapNotNull { ruleBudget(ctx, it, fresh) } +
+            store.groups.mapNotNull { groupBudget(ctx, store, it, fresh) }
+
+    /** Le budget le plus serré qui concerne cette appli, ou le plus serré de tous si pkg est null. */
+    fun tightest(ctx: Context, store: Store, pkg: String? = null, fresh: Boolean = false): Budget? =
+        budgets(ctx, store, fresh).filter { pkg == null || pkg in it.apps }.minByOrNull { it.remainingMs }
 
     fun focusActive(store: Store) = store.focusUntil > System.currentTimeMillis()
 
@@ -65,20 +51,34 @@ object Rules {
         if (focusActive(store)) {
             return "Session de concentration jusqu'à ${clock(store.focusUntil)}."
         }
-        if (inSchedule(store)) {
-            return "Plage bloquée de ${Store.hhmm(store.scheduleStart)} à ${Store.hhmm(store.scheduleEnd)}."
+        val now = Calendar.getInstance()
+        val mine = store.rules.filter { pkg in it.apps }
+        for (r in mine) {
+            if (r.schedule.active(now)) return "Plage bloquée ${r.schedule.describe()}${tag(r.name, mine.size)}."
         }
-        val b = budget(ctx, store)
-        if (b.exhausted) {
+        val groups = store.groups
+        for (g in groups) {
+            if (g.schedule.active(now)) return "Plage bloquée par le groupe ${g.name} ${g.schedule.describe()}."
+        }
+        for (r in mine) {
+            val b = ruleBudget(ctx, r) ?: continue
+            if (!b.exhausted) continue
             return when {
-                b.group -> "Le groupe a épuisé son temps du jour (${Store.duration(b.limitMs)})."
-                b.limitMs == 0L -> "Cette appli est bloquée toute la journée."
-                else -> ctx.tv("Tu as utilisé tes ${Store.duration(b.limitMs)} du jour.",
-                    "Vous avez utilisé vos ${Store.duration(b.limitMs)} du jour.")
+                b.limitMs == 0L -> "Cette appli est bloquée toute la journée${tag(r.name, mine.size)}."
+                else -> ctx.tv("Tu as utilisé tes ${Store.duration(b.limitMs)} du jour",
+                    "Vous avez utilisé vos ${Store.duration(b.limitMs)} du jour") + tag(r.name, mine.size) + "."
             }
+        }
+        for (g in groups) {
+            val b = groupBudget(ctx, store, g) ?: continue
+            if (b.exhausted) return "Le groupe ${g.name} a épuisé son temps du jour (${Store.duration(b.limitMs)})."
         }
         return null
     }
+
+    /** Nom de la règle en fin de phrase, quand l'appli est dans plusieurs règles ou que la règle a un nom. */
+    private fun tag(name: String, count: Int) =
+        if (name.isNotBlank() && (count > 1 || name != "Mes applis")) " (règle « $name »)" else ""
 
     fun clock(ts: Long): String {
         val c = Calendar.getInstance().apply { timeInMillis = ts }

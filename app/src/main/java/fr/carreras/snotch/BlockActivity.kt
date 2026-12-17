@@ -55,8 +55,8 @@ class BlockActivity : Activity() {
         col.text("$label est bloquée par Snotch.", 20f, Color.WHITE, Ui.BODY_BOLD, 8)
         col.text(reason, 16f, Color.parseColor("#B8B3A7"), top = 10)
 
-        val b = Rules.budget(this, store)
-        if (b.group || b.limitMs > 0) {
+        val b = Rules.tightest(this, store, pkg)
+        if (b != null && b.limitMs > 0) {
             col.text("Aujourd'hui : ${Store.duration(b.usedMs)} sur ${Store.duration(b.limitMs)}.", 14f, Color.parseColor("#8A857A"), top = 6)
         }
 

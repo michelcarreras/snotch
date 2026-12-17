@@ -66,32 +66,62 @@ class Store(context: Context) {
         get() = p.getBoolean("share_app", true)
         set(v) = p.edit().putBoolean("share_app", v).apply()
 
-    // --- applis bloquées ---
-    var blocked: Set<String>
+    // --- règles (une appli seule ou plusieurs applis ensemble) ---
+    /**
+     * Toutes les règles. Avant la 1.4 il n'y en avait qu'une, rangée dans « blocked », « limit »
+     * et « sched_* » : elle devient la première règle au premier accès.
+     */
+    var rules: List<AppRule>
+        get() {
+            val raw = p.getString("rules", null) ?: return listOf(legacyRule()).also { rules = it }
+            return AppRule.listFrom(raw)
+        }
+        set(v) = p.edit().putString("rules", AppRule.listTo(v)).apply()
+
+    private fun legacyRule() = AppRule(
+        id = AppRule.newId(),
+        name = "Mes applis",
+        apps = p.getStringSet("blocked", emptySet())!!.toMutableSet(),
+        limitMin = p.getInt("limit", 30),
+        schedOn = p.getBoolean("sched_on", false),
+        schedStart = p.getInt("sched_start", 22 * 60),
+        schedEnd = p.getInt("sched_end", 7 * 60),
+        schedDays = p.getInt("sched_days", 0b1111111),
+    )
+
+    fun rule(id: String?): AppRule? = rules.firstOrNull { it.id == id }
+
+    /** Remplace (ou ajoute) une règle, repérée par son id. */
+    fun saveRule(r: AppRule) = synchronized(LOCK) {
+        val list = rules.toMutableList()
+        val i = list.indexOfFirst { it.id == r.id }
+        if (i >= 0) list[i] = r else list += r
+        rules = list
+    }
+
+    fun deleteRule(id: String) = synchronized(LOCK) { rules = rules.filter { it.id != id } }
+
+    /** Toutes les applis surveillées, toutes règles confondues. */
+    val blocked: Set<String>
         // Les Réglages sont écartés même s'ils avaient été cochés avec une ancienne version.
-        get() = p.getStringSet("blocked", emptySet())!!.toSet() - Apps.settings(app)
-        set(v) = p.edit().putStringSet("blocked", v).apply()
+        get() = rules.flatMap { it.apps }.toSet() - Apps.settings(app)
 
-    // --- limite quotidienne (minutes cumulées sur les applis bloquées) ---
+    /** Applis de la première règle : c'est celle que règle l'accueil. */
+    var mainApps: Set<String>
+        get() = rules.firstOrNull()?.apps ?: emptySet()
+        set(v) = editMain { it.apps = v.toMutableSet() }
+
+    /** Limite de la première règle, en minutes (celle que règle l'accueil). */
     var dailyLimitMin: Int
-        get() = p.getInt("limit", 30)
-        set(v) = p.edit().putInt("limit", v.coerceIn(0, 24 * 60)).apply()
+        get() = rules.firstOrNull()?.limitMin?.coerceAtLeast(0) ?: 30
+        set(v) = editMain { it.limitMin = v.coerceIn(0, 24 * 60) }
 
-    // --- plage horaire ---
-    var scheduleOn: Boolean
-        get() = p.getBoolean("sched_on", false)
-        set(v) = p.edit().putBoolean("sched_on", v).apply()
-    /** minutes depuis minuit */
-    var scheduleStart: Int
-        get() = p.getInt("sched_start", 22 * 60)
-        set(v) = p.edit().putInt("sched_start", v).apply()
-    var scheduleEnd: Int
-        get() = p.getInt("sched_end", 7 * 60)
-        set(v) = p.edit().putInt("sched_end", v).apply()
-    /** bit 0 = lundi ... bit 6 = dimanche */
-    var scheduleDays: Int
-        get() = p.getInt("sched_days", 0b1111111)
-        set(v) = p.edit().putInt("sched_days", v).apply()
+    private fun editMain(f: (AppRule) -> Unit) = synchronized(LOCK) {
+        val list = rules.toMutableList()
+        if (list.isEmpty()) list += legacyRule().apply { apps.clear() }
+        f(list[0])
+        rules = list
+    }
 
     // --- session de concentration ---
     var focusUntil: Long
@@ -113,16 +143,35 @@ class Store(context: Context) {
     var myName: String
         get() = p.getString("name", "")!!
         set(v) = p.edit().putString("name", v.trim()).apply()
-    var groupToken: String
-        get() = p.getString("token", "")!!
-        set(v) = p.edit().putString("token", v).apply()
-    /** Dernier état du groupe reçu du serveur (JSON brut). */
-    var groupStatus: String
-        get() = p.getString("group_status", "")!!
-        set(v) = p.edit().putString("group_status", v).apply()
-    var lastSeenEvent: Long
-        get() = p.getLong("last_event", 0)
-        set(v) = p.edit().putLong("last_event", v).apply()
+    /**
+     * Les groupes rejoints. Avant la 1.4 il n'y en avait qu'un (« token », « group_status »,
+     * « last_event ») : il devient le premier de la liste au premier accès.
+     */
+    var groups: List<GroupRef>
+        get() {
+            val raw = p.getString("groups", null)
+            if (raw != null) return GroupRef.listFrom(raw)
+            val token = p.getString("token", "")!!
+            val list = if (token.isEmpty()) emptyList()
+            else listOf(GroupRef(token, p.getString("group_status", "")!!, p.getLong("last_event", 0)))
+            p.edit().putString("groups", GroupRef.listTo(list))
+                .remove("token").remove("group_status").remove("last_event").apply()
+            return list
+        }
+        set(v) = p.edit().putString("groups", GroupRef.listTo(v)).apply()
+
+    fun group(token: String?): GroupRef? = groups.firstOrNull { it.token == token }
+
+    /** Modifie un groupe sous verrou (la synchro tourne en arrière-plan). */
+    fun editGroup(token: String, f: (GroupRef) -> Unit) = synchronized(LOCK) {
+        val list = groups
+        list.firstOrNull { it.token == token }?.let { f(it); groups = list }
+    }
+
+    fun addGroup(g: GroupRef) = synchronized(LOCK) { groups = groups.filter { it.token != g.token } + g }
+
+    fun leaveGroup(token: String) = synchronized(LOCK) { groups = groups.filter { it.token != token } }
+
     var lastSync: Long
         get() = p.getLong("last_sync", 0)
         set(v) = p.edit().putLong("last_sync", v).apply()
@@ -131,13 +180,11 @@ class Store(context: Context) {
         get() = p.getLong("last_update_check", 0)
         set(v) = p.edit().putLong("last_update_check", v).apply()
 
-    val inGroup: Boolean get() = groupToken.isNotEmpty()
-
-    fun leaveGroup() = p.edit()
-        .remove("token").remove("group_status").remove("last_event").apply()
+    val inGroup: Boolean get() = groups.isNotEmpty()
 
     companion object {
         const val SERVER_URL = "https://tarkalys.com/snotch/api.php"
+        private val LOCK = Any()
 
         /** Heure de remise à zéro du jour (réglage), lue au premier Store créé. */
         @Volatile var resetHour = 0
