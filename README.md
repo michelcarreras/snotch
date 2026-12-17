@@ -7,7 +7,7 @@ Appli Android qui bloque les applis qui te font perdre du temps, seul ou à plus
 - **Blocage** des applis que tu choisis (Instagram, TikTok, YouTube…). Quand une règle s'applique, un écran « Refusé. » passe devant l'appli.
 - **Temps autorisé par jour**, cumulé sur toutes les applis bloquées. À 0, elles restent fermées toute la journée.
 - **Plage bloquée** (par exemple 22:00 → 07:00, jours au choix).
-- **Session de concentration** de 25 min, 1 h ou 2 h.
+- **Pomodoro** avec sablier : durées au choix, notifications coupées (Ne pas déranger), toutes les autres applis fermées sauf le téléphone, les SMS et une liste à toi. On en sort en l’arrêtant après un avertissement. Sessions de 50 min, 1 h ou 2 h pour tes applis bloquées.
 - **Ouvrir quand même** : 15 secondes d'attente, puis 5 minutes d'accès. Le compteur de craquages du jour augmente, et le groupe est prévenu.
 - **Temps d'écran du jour**, total et par appli.
 - **Groupe** : un temps commun pour tout le monde, la liste des membres avec leur temps du jour, et une notification quand quelqu'un craque.

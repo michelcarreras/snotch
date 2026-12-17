@@ -18,6 +18,8 @@ import android.widget.TextView
 class AppsActivity : Activity() {
 
     private lateinit var store: Store
+    /** Même écran pour choisir les applis qu'un pomodoro laisse ouvertes. */
+    private val pomo get() = intent.getBooleanExtra(EXTRA_POMO, false)
     private var all: List<Apps.Info> = emptyList()
     private var shown: List<Apps.Info> = emptyList()
     private val selected = HashSet<String>()
@@ -28,12 +30,14 @@ class AppsActivity : Activity() {
         super.onCreate(savedInstanceState)
         store = Store(this)
         Ui.applyTheme(this)
-        selected += store.blocked
+        selected += if (pomo) store.pomoAllowed else store.blocked
 
         val root = column().apply {
             setPadding(dp(22), dp(4), dp(22), dp(16))
         }
-        root.title("Applis à bloquer")
+        root.title(if (pomo) "Applis autorisées" else "Applis à bloquer")
+        if (pomo) root.text(tv("Pendant un pomodoro, tout est fermé sauf ces applis (et le téléphone et les SMS, si tu les as laissés).",
+            "Pendant un pomodoro, tout est fermé sauf ces applications (et le téléphone et les SMS, si vous les avez laissés)."), 14f, Ui.MUTED, top = 4)
         count = root.text("", 15f, Ui.MUTED, top = 4)
         val search = root.field("Rechercher", top = 14)
 
@@ -48,7 +52,7 @@ class AppsActivity : Activity() {
         root.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
             .apply { topMargin = dp(8) })
         root.wideButton("Enregistrer", primary = true) {
-            store.blocked = selected.toSet()
+            if (pomo) store.pomoAllowed = selected.toSet() else store.blocked = selected.toSet()
             finish()
         }
         // fitsSystemWindows sur la colonne écraserait son padding : on le met sur le conteneur.
@@ -73,7 +77,7 @@ class AppsActivity : Activity() {
             val apps = Apps.launchable(this)
             runOnUiThread {
                 // les réseaux sociaux connus en premier, le reste par ordre alphabétique
-                all = apps.sortedBy { if (it.pkg in Apps.SUGGESTED || it.pkg in selected) 0 else 1 }
+                all = apps.sortedBy { if ((!pomo && it.pkg in Apps.SUGGESTED) || it.pkg in selected) 0 else 1 }
                 filter(search.text.toString())
             }
         }.start()
@@ -87,7 +91,7 @@ class AppsActivity : Activity() {
 
     private fun updateCount() {
         val n = selected.size
-        count.text = if (n == 0) "Aucune appli sélectionnée" else "$n appli${if (n > 1) "s" else ""} sélectionnée${if (n > 1) "s" else ""}"
+        count.text = if (n == 0) (if (pomo) "Aucune appli autorisée" else "Aucune appli sélectionnée") else "$n appli${if (n > 1) "s" else ""} sélectionnée${if (n > 1) "s" else ""}"
     }
 
     private inner class Adapter : BaseAdapter() {
@@ -124,5 +128,9 @@ class AppsActivity : Activity() {
             row.addView(box)
             row.tag = this
         }
+    }
+
+    companion object {
+        const val EXTRA_POMO = "pomo"
     }
 }

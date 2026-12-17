@@ -50,6 +50,26 @@ class Store(context: Context) {
     var pomoEnd: Long
         get() = p.getLong("pomo_end", 0)
         set(v) = p.edit().putLong("pomo_end", v).apply()
+    /** Début de la session de concentration en cours (sert à remplir le sablier). */
+    var focusStart: Long
+        get() = p.getLong("focus_start", 0)
+        set(v) = p.edit().putLong("focus_start", v).apply()
+    /** Pendant un pomodoro, le téléphone et les SMS restent utilisables. */
+    var pomoCalls: Boolean
+        get() = p.getBoolean("pomo_calls", true)
+        set(v) = p.edit().putBoolean("pomo_calls", v).apply()
+    /** Applis qu'un pomodoro laisse ouvertes en plus du téléphone et des SMS. */
+    var pomoAllowed: Set<String>
+        get() = p.getStringSet("pomo_allowed", emptySet())!!.toSet()
+        set(v) = p.edit().putStringSet("pomo_allowed", v).apply()
+    /** Réglage Ne pas déranger d'avant le pomodoro, à remettre à la fin (-1 = rien à remettre). */
+    var dndPrev: Int
+        get() = p.getInt("dnd_prev", -1)
+        set(v) = p.edit().putInt("dnd_prev", v).apply()
+    /** On a déjà proposé d'autoriser Ne pas déranger. */
+    var dndAsked: Boolean
+        get() = p.getBoolean("dnd_asked", false)
+        set(v) = p.edit().putBoolean("dnd_asked", v).apply()
     /** Heure de remise à zéro du compteur quotidien (0 = minuit). */
     var dayStartHour: Int
         get() = resetHour
