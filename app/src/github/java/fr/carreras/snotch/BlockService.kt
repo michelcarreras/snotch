@@ -106,7 +106,7 @@ class BlockService : Service() {
         )
         val n = Notification.Builder(this, CHANNEL)
             .setSmallIcon(resources.getIdentifier("ic_notif", "drawable", packageName))
-            .setContentTitle("Snotch surveille tes applis")
+            .setContentTitle(tv("Snotch surveille tes applis", "Snotch surveille vos applications"))
             .setContentIntent(open)
             .setOngoing(true)
             .build()

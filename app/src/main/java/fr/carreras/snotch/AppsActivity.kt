@@ -27,6 +27,7 @@ class AppsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = Store(this)
+        Ui.applyTheme(this)
         selected += store.blocked
 
         val root = column().apply {

@@ -29,31 +29,32 @@ object Guard {
         return enabled.split(':').any { ComponentName.unflattenFromString(it) == me }
     }
 
-    fun steps(ctx: Context): List<Step> {
-        val list = ArrayList<Step>()
-        if (!Usage.hasPermission(ctx)) list += Step(
-            "Accès aux données d'utilisation : pour mesurer le temps que tu passes sur chaque appli.",
-            "Autoriser l'accès"
-        ) { it.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
-        if (!accessibilityOn(ctx)) list += Step(
-            "Service d'accessibilité : pour voir quelle appli s'ouvre et afficher l'écran de blocage. " +
-                "Il ne lit pas le contenu de l'écran.",
-            "Activer le blocage"
+    fun steps(ctx: Context): List<Step> = listOf(
+        Step(
+            ctx.tv("Snotch doit mesurer le temps que tu passes sur chaque appli : accès aux données d'utilisation.",
+                "Snotch doit mesurer le temps que vous passez sur chaque application : accès aux données d'utilisation."),
+            "Autoriser l'accès",
+            Usage.hasPermission(ctx)
+        ) { it.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) },
+        Step(
+            ctx.tv("Snotch doit voir quelle appli s'ouvre pour pouvoir la bloquer : service d'accessibilité. Il ne lit pas le contenu de l'écran.",
+                "Snotch doit voir quelle application s'ouvre pour pouvoir la bloquer : service d'accessibilité. Il ne lit pas le contenu de l'écran."),
+            "Activer le blocage",
+            accessibilityOn(ctx)
         ) { activity ->
             // Divulgation exigée par Google avant d'envoyer vers les réglages d'accessibilité.
             AlertDialog.Builder(activity)
                 .setTitle("Service d'accessibilité")
-                .setMessage(DISCLOSURE)
+                .setMessage(disclosure(activity))
                 .setPositiveButton("Accepter") { _, _ ->
                     activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 }
                 .setNegativeButton("Refuser", null)
                 .show()
-        }
-        return list
-    }
+        },
+    )
 
-    private const val DISCLOSURE =
+    private fun disclosure(ctx: Context): String = ctx.tv(
         "Snotch utilise le service d'accessibilité d'Android pour une seule chose : " +
             "savoir quelle appli vient de s'ouvrir, afin d'afficher l'écran de blocage quand une de tes règles s'applique.\n\n" +
             "Le service lit uniquement le nom de l'appli au premier plan. Il ne lit pas le contenu de l'écran, " +
@@ -61,5 +62,14 @@ object Guard {
             "si tu forces un blocage, le nom de l'appli est envoyé au serveur de ton groupe.\n\n" +
             "Dans les réglages qui vont s'ouvrir, touche Snotch (parfois sous « Applis installées » " +
             "ou « Services téléchargés ») puis active-le.\n\n" +
-            "Tu pourras le désactiver à tout moment au même endroit : le blocage s'arrêtera alors."
+            "Tu pourras le désactiver à tout moment au même endroit : le blocage s'arrêtera alors.",
+        "Snotch utilise le service d'accessibilité d'Android pour une seule chose : " +
+            "savoir quelle application vient de s'ouvrir, afin d'afficher l'écran de blocage quand une de vos règles s'applique.\n\n" +
+            "Le service lit uniquement le nom de l'application au premier plan. Il ne lit pas le contenu de l'écran, " +
+            "ni ce que vous tapez, ni vos messages. Ce nom reste sur votre téléphone, sauf en mode groupe : " +
+            "si vous forcez un blocage, le nom de l'application est envoyé au serveur de votre groupe.\n\n" +
+            "Dans les réglages qui vont s'ouvrir, touchez Snotch (parfois sous « Applications installées » " +
+            "ou « Services téléchargés ») puis activez-le.\n\n" +
+            "Vous pourrez le désactiver à tout moment au même endroit : le blocage s'arrêtera alors."
+    )
 }

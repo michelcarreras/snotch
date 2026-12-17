@@ -1,0 +1,1 @@
+Accueil en trois écrans au premier lancement, écran Paramètres (roue dentée), tutoiement ou vouvoiement au choix, thème clair ou sombre.

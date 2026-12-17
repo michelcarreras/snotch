@@ -40,7 +40,7 @@ class GroupActivity : Activity() {
         col.title("Groupe")
         col.text("Un temps d'écran commun pour tout le groupe. Quand quelqu'un force un blocage, les autres reçoivent une notification.", 15f, Ui.MUTED, top = 6)
 
-        col.label("Ton prénom")
+        col.label(tv("Ton prénom", "Votre prénom"))
         val name = col.field("Prénom", store.myName)
 
         col.label("Créer un groupe")
@@ -49,7 +49,7 @@ class GroupActivity : Activity() {
         col.wideButton("Créer", primary = true) {
             if (!saveIdentity(name.text.toString())) return@wideButton
             val limit = gLimit.text.toString().trim().toIntOrNull()
-            if (limit == null || limit <= 0) { toast("Indique le temps commun par jour, en minutes."); return@wideButton }
+            if (limit == null || limit <= 0) { toast(tv("Indique le temps commun par jour, en minutes.", "Indiquez le temps commun par jour, en minutes.")); return@wideButton }
             val body = JSONObject().put("action", "create").put("name", store.myName)
                 .put("group_name", gName.text.toString().ifBlank { "Mon groupe" })
                 .put("limit_min", limit)
@@ -61,13 +61,13 @@ class GroupActivity : Activity() {
         col.wideButton("Rejoindre") {
             if (!saveIdentity(name.text.toString())) return@wideButton
             val c = code.text.toString().trim().uppercase()
-            if (c.length < 4) { toast("Entre le code donné par un membre du groupe."); return@wideButton }
+            if (c.length < 4) { toast(tv("Entre le code donné par un membre du groupe.", "Entrez le code donné par un membre du groupe.")); return@wideButton }
             askConsent { joinWith(JSONObject().put("action", "join").put("name", store.myName).put("code", c)) }
         }
     }
 
     private fun saveIdentity(name: String): Boolean {
-        if (name.isBlank()) { toast("Indique ton prénom."); return false }
+        if (name.isBlank()) { toast(tv("Indique ton prénom.", "Indiquez votre prénom.")); return false }
         store.myName = name
         return true
     }
@@ -77,12 +77,20 @@ class GroupActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("Ce que le groupe recevra")
             .setMessage(
-                "Snotch enverra au serveur de Snotch :\n\n" +
-                    "• ton prénom, et le nom du groupe et le temps commun si tu le crées ;\n" +
-                    "• le nombre de minutes passées chaque jour sur tes applis bloquées ;\n" +
-                    "• le nom de l'appli quand tu forces un blocage.\n\n" +
-                    "L'envoi continue en arrière-plan tant que tu restes dans le groupe. " +
-                    "Les autres membres et l'éditeur de Snotch qui héberge le serveur voient ces informations."
+                tv(
+                    "Snotch enverra au serveur de Snotch :\n\n" +
+                        "• ton prénom, et le nom du groupe et le temps commun si tu le crées ;\n" +
+                        "• le nombre de minutes passées chaque jour sur tes applis bloquées ;\n" +
+                        "• quand tu forces un blocage : le nom de l'appli, ou seulement le fait que tu as craqué (réglable dans les Paramètres).\n\n" +
+                        "L'envoi continue en arrière-plan tant que tu restes dans le groupe. " +
+                        "Les autres membres et l'éditeur de Snotch qui héberge le serveur voient ces informations.",
+                    "Snotch enverra au serveur de Snotch :\n\n" +
+                        "• votre prénom, et le nom du groupe et le temps commun si vous le créez ;\n" +
+                        "• le nombre de minutes passées chaque jour sur vos applications bloquées ;\n" +
+                        "• quand vous forcez un blocage : le nom de l'application, ou seulement le fait que vous avez craqué (réglable dans les Paramètres).\n\n" +
+                        "L'envoi continue en arrière-plan tant que vous restez dans le groupe. " +
+                        "Les autres membres et l'éditeur de Snotch qui héberge le serveur voient ces informations."
+                )
             )
             .setPositiveButton("Accepter") { _, _ -> accepted() }
             .setNegativeButton("Refuser", null)
@@ -143,7 +151,7 @@ class GroupActivity : Activity() {
             for (m in sorted) {
                 val r = row().apply { setPadding(0, dp(10), 0, 0) }
                 val n = TextView(this).apply {
-                    text = m.optString("name") + if (m.optString("id") == me) " (toi)" else ""
+                    text = m.optString("name") + if (m.optString("id") == me) tv(" (toi)", " (vous)") else ""
                     textSize = 16f; setTextColor(Ui.INK)
                 }
                 r.addView(n, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -182,7 +190,7 @@ class GroupActivity : Activity() {
     private fun leaveButton(col: LinearLayout) {
         col.wideButton("Quitter le groupe", top = 10) {
             AlertDialog.Builder(this)
-                .setMessage("Quitter ce groupe ? Tu reviendras à ta limite perso.")
+                .setMessage(tv("Quitter ce groupe ? Tu reviendras à ta limite perso.", "Quitter ce groupe ? Vous reviendrez à votre limite personnelle."))
                 .setPositiveButton("Quitter") { _, _ -> leave() }
                 .setNegativeButton("Annuler", null)
                 .show()
@@ -200,7 +208,7 @@ class GroupActivity : Activity() {
                 forget()
             } else if (!isFinishing && !isDestroyed) {
                 AlertDialog.Builder(this)
-                    .setMessage("Le serveur n'a pas répondu ($err). Si tu quittes quand même, tu resteras dans la liste du groupe.")
+                    .setMessage(tv("Le serveur n'a pas répondu ($err). Si tu quittes quand même, tu resteras dans la liste du groupe.", "Le serveur n'a pas répondu ($err). Si vous quittez quand même, vous resterez dans la liste du groupe."))
                     .setPositiveButton("Quitter quand même") { _, _ -> forget() }
                     .setNegativeButton("Annuler", null)
                     .show()
@@ -214,7 +222,7 @@ class GroupActivity : Activity() {
     }
 
     private fun share(code: String) {
-        val text = "Rejoins mon groupe sur Snotch. Code : $code"
+        val text = tv("Rejoins mon groupe sur Snotch. Code : $code", "Rejoignez mon groupe sur Snotch. Code : $code")
         startActivity(Intent.createChooser(
             Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text),
             "Inviter"

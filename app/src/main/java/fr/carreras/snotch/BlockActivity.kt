@@ -63,25 +63,37 @@ class BlockActivity : Activity() {
         val close = col.wideButton("Fermer", primary = true, top = 40) { goHome() }
         close.minHeight = dp(54)
 
-        val force = col.wideButton("Ouvrir quand même", top = 10) {}
-        whiteOutline(force)
-        force.setOnClickListener {
-            force.isEnabled = false
-            val warn = if (store.inGroup) " Ton groupe sera prévenu." else ""
-            timer = object : CountDownTimer(WAIT_MS, 1000) {
-                override fun onTick(left: Long) {
-                    force.text = "Patiente ${(left + 999) / 1000} s…$warn"
-                }
-                override fun onFinish() {
-                    force.isEnabled = true
-                    force.text = "Ouvrir $label pour 5 minutes"
-                    force.setOnClickListener { openAnyway(pkg, label) }
-                }
-            }.start()
+        // Pas de contournement : mode strict pendant une concentration, ou quota du jour atteint.
+        val strict = store.strictFocus && Rules.focusActive(store)
+        val left = store.bypassLeft
+        if (strict || left == 0) {
+            col.text(
+                if (strict) "Mode strict : pas de contournement pendant la concentration."
+                else tv("Tu as déjà forcé le blocage ${store.bypassMax} fois aujourd'hui. C'est fini pour aujourd'hui.",
+                    "Vous avez déjà forcé le blocage ${store.bypassMax} fois aujourd'hui. C'est fini pour aujourd'hui."),
+                14f, Color.parseColor("#8A857A"), top = 18
+            )
+        } else {
+            val force = col.wideButton("Ouvrir quand même", top = 10) {}
+            whiteOutline(force)
+            force.setOnClickListener {
+                force.isEnabled = false
+                val warn = if (store.inGroup) tv(" Ton groupe sera prévenu.", " Votre groupe sera prévenu.") else ""
+                timer = object : CountDownTimer(WAIT_MS, 1000) {
+                    override fun onTick(left: Long) {
+                        force.text = tv("Patiente", "Patientez") + " ${(left + 999) / 1000} s…$warn"
+                    }
+                    override fun onFinish() {
+                        force.isEnabled = true
+                        force.text = "Ouvrir $label pour ${store.bypassMin} minutes"
+                        force.setOnClickListener { openAnyway(pkg, label) }
+                    }
+                }.start()
+            }
         }
         // fitsSystemWindows sur la colonne écraserait son padding : on le met sur le conteneur.
         setContentView(android.widget.FrameLayout(this).apply {
-            setBackgroundColor(Ui.INK)
+            setBackgroundColor(Ui.DARK)
             fitsSystemWindows = true
             addView(col, android.widget.FrameLayout.LayoutParams(-1, -1))
         })
@@ -97,9 +109,9 @@ class BlockActivity : Activity() {
     }
 
     private fun openAnyway(pkg: String, label: String) {
-        store.setPass(pkg, System.currentTimeMillis() + PASS_MS)
+        store.setPass(pkg, System.currentTimeMillis() + store.bypassMin * 60_000L)
         store.cravedToday = store.cravedToday + 1
-        Group.snitch(this, label)
+        Group.snitch(this, if (store.shareAppName) label else "une appli")
         val launch = packageManager.getLaunchIntentForPackage(pkg)
         if (launch != null) startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         finish()
@@ -123,6 +135,5 @@ class BlockActivity : Activity() {
         const val EXTRA_PKG = "pkg"
         const val EXTRA_REASON = "reason"
         private const val WAIT_MS = 15_000L
-        private const val PASS_MS = 5 * 60_000L
     }
 }

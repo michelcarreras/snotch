@@ -106,7 +106,7 @@ object Group {
             if (at > newest) newest = at
             // au premier passage on ne ressort pas tout l'historique
             if (first || ev.optString("member") == me) continue
-            notify(ctx, at.toInt(), ev.optString("name") + " " + ev.optString("text"))
+            if (store.groupNotifs) notify(ctx, at.toInt(), ev.optString("name") + " " + ev.optString("text"))
         }
         store.lastSeenEvent = newest
     }
