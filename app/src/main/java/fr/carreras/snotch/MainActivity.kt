@@ -249,22 +249,12 @@ class MainActivity : Activity() {
         // Sans règle perso, un groupe qui compte tout le téléphone ou une sélection donne quand même un temps.
         val none = store.blocked.isEmpty() && b == null
         val focus = Rules.focusActive(store)
-        col.label(if (b?.group == true) "Temps restant pour le groupe ${b.name}" else "Temps restant aujourd'hui", 22)
-        val big = when {
-            none || b == null -> "—"
-            focus -> "0 min"
-            else -> Store.duration(b.remainingMs)
-        }
-        col.text(big, 56f, if (b?.exhausted == true || focus) Ui.ACCENT else Ui.INK, Ui.DISPLAY, 2)
-        if (b != null) col.bar(if (b.limitMs == 0L) 1f else b.usedMs.toFloat() / b.limitMs, 6)
         val status = when {
             none -> tv("Crée une règle pour choisir les applis à surveiller.", "Créez une règle pour choisir les applications à surveiller.")
             focus -> "Concentration en cours jusqu'à ${Rules.clock(store.focusUntil)} : les applis choisies sont bloquées."
-            b == null -> "Aucune limite par jour."
-            else -> "${Store.duration(b.usedMs)} utilisées sur ${Store.duration(b.limitMs)}" +
-                (if (b.group) "." else if (rules.size > 1) " (règle « ${b.name} »)." else ".")
+            else -> null
         }
-        col.text(status, 15f, Ui.MUTED, top = 8)
+        if (status != null) col.text(status, 15f, Ui.MUTED, top = 16)
         if (store.cravedToday > 0) {
             col.text(tv("Tu as forcé le blocage ${store.cravedToday} fois aujourd'hui.", "Vous avez forcé le blocage ${store.cravedToday} fois aujourd'hui."), 15f, Ui.ACCENT, top = 4)
         }
@@ -294,13 +284,12 @@ class MainActivity : Activity() {
         box.addView(head)
 
         val used = r.apps.sumOf { usage[it] ?: 0L }
-        val lines = mutableListOf(when {
+        box.text(when {
             !r.hasLimit -> "Sans limite par jour"
             r.limitMin == 0 -> "Bloquée toute la journée"
             else -> "${Store.duration(used)} sur ${Store.duration(r.limitMin * 60_000L)} par jour"
-        })
-        if (r.schedOn) lines += "Plage bloquée ${r.schedule.describe()}"
-        box.text(lines.joinToString("\n"), 14f, Ui.MUTED, top = 2)
+        }, 18f, Ui.INK, Ui.BODY_BOLD, 4)
+        if (r.schedOn) box.text("Plage bloquée ${r.schedule.describe()}", 14f, Ui.MUTED, top = 2)
         if (r.hasLimit && r.limitMin > 0) box.bar(used.toFloat() / (r.limitMin * 60_000L), 6)
         if (r.apps.isEmpty()) box.text("Aucune appli.", 14f, Ui.MUTED, top = 4)
         r.apps.sortedByDescending { usage[it] ?: 0L }.forEach { pkg ->
