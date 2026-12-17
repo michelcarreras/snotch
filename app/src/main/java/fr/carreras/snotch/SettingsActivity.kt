@@ -23,6 +23,17 @@ class SettingsActivity : Activity() {
         val col = page()
         col.title("Paramètres")
 
+        // --- version et mise à jour ---
+        val pi = packageManager.getPackageInfo(packageName, 0)
+        col.label("Version", top = 12)
+        col.text("Snotch ${pi.versionName}", 22f, Ui.INK, Ui.DISPLAY, 6)
+        col.text("Build ${pi.longVersionCode}", 13f, Ui.MUTED, top = 2)
+        val info = col.text(Updater.summary(this), 14f, Ui.MUTED, top = 8)
+        col.wideButton("Vérifier les mises à jour", primary = true, top = 8) {
+            info.text = "Vérification…"
+            Updater.check(this, interactive = true) { msg -> info.text = msg }
+        }
+
         // --- concentration ---
         col.label("Concentration")
         toggle(col, "Mode strict", store.strictFocus,
@@ -85,11 +96,6 @@ class SettingsActivity : Activity() {
         col.wideButton("Revoir l'accueil", top = 8) {
             store.onboarded = false
             startActivity(Intent(this, OnboardingActivity::class.java))
-        }
-        val info = col.text(Updater.summary(this), 13f, Ui.MUTED, top = 16)
-        if (Updater.ENABLED) col.wideButton("Vérifier maintenant", top = 8) {
-            info.text = "Vérification…"
-            Updater.check(this, interactive = true) { msg -> info.text = msg }
         }
         col.wideButton("Politique de confidentialité", top = 8) {
             runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_URL))) }

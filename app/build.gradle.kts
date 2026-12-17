@@ -70,3 +70,8 @@ android {
         abortOnError = false
     }
 }
+
+dependencies {
+    // Variante Play : savoir si une version plus récente est publiée (le Play Store reste maître de l'installation).
+    "playImplementation"("com.google.android.play:app-update:2.1.0")
+}

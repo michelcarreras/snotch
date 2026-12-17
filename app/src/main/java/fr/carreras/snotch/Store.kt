@@ -192,6 +192,11 @@ class Store(context: Context) {
         get() = p.getLong("last_sync", 0)
         set(v) = p.edit().putLong("last_sync", v).apply()
 
+    /** Dernière version du Play Store pour laquelle le pop-up a été montré. */
+    var promptedUpdate: Int
+        get() = p.getInt("prompted_update", 0)
+        set(v) = p.edit().putInt("prompted_update", v).apply()
+
     var lastUpdateCheck: Long
         get() = p.getLong("last_update_check", 0)
         set(v) = p.edit().putLong("last_update_check", v).apply()

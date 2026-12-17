@@ -35,9 +35,7 @@ object Updater {
     fun installedVersion(ctx: Context): Long =
         ctx.packageManager.getPackageInfo(ctx.packageName, 0).longVersionCode
 
-    fun summary(ctx: Context) =
-        "Version ${ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName}. " +
-            "Les mises à jour s'installent toutes seules."
+    fun summary(ctx: Context) = "Les mises à jour s'installent toutes seules."
 
     fun canInstall(ctx: Context) = ctx.packageManager.canRequestPackageInstalls()
 
