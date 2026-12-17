@@ -112,11 +112,21 @@ object Ui {
         }
         bar.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(14) })
         if (action != null) {
-            val b = button(action.first, primary = true, onClick = action.second).apply {
-                minHeight = dp(40); minimumHeight = dp(40); textSize = 14f
-                setPadding(dp(14), 0, dp(14), 0)
+            val icon = action.first == "Enregistrer"
+            val b = button(if (icon) "" else action.first, primary = true, onClick = action.second).apply {
+                minHeight = dp(44); minimumHeight = dp(44); textSize = 14f
+                if (icon) {
+                    minWidth = dp(48); minimumWidth = dp(48)
+                    setPadding(0, 0, 0, 0)
+                    contentDescription = "Enregistrer"
+                    val d = resources.getDrawable(R.drawable.ic_save, theme)
+                    d.setBounds(0, 0, dp(26), dp(26))
+                    setCompoundDrawables(d, null, null, null)
+                    setPadding((dp(48) - dp(26)) / 2, 0, 0, 0)
+                } else setPadding(dp(14), 0, dp(14), 0)
             }
-            bar.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)).apply { leftMargin = dp(10) })
+            bar.addView(b, LinearLayout.LayoutParams(if (icon) dp(48) else ViewGroup.LayoutParams.WRAP_CONTENT, dp(44))
+                .apply { leftMargin = dp(10) })
         }
         return bar
     }
