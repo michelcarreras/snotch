@@ -153,6 +153,7 @@ class BlockActivity : Activity() {
     private fun openAnyway(pkg: String, label: String) {
         store.setPass(pkg, System.currentTimeMillis() + store.bypassMin * 60_000L)
         store.cravedToday = store.cravedToday + 1
+        History.noteCraving(this)
         Group.snitch(this)
         Group.sync(this)
         val launch = packageManager.getLaunchIntentForPackage(pkg)

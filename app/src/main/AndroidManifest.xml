@@ -54,5 +54,7 @@
             android:launchMode="singleTask"
             android:taskAffinity="fr.carreras.snotch.block"
             android:theme="@style/Snotch.Block" />
+
+        <receiver android:name=".WeeklyReceiver" android:exported="false" />
     </application>
 </manifest>

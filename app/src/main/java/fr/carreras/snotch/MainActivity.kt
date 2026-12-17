@@ -15,6 +15,9 @@ class MainActivity : Activity() {
 
     companion object {
         @Volatile var visible = false
+        /** Onglet à ouvrir (la notification du bilan ouvre « Temps », en vue Semaine). */
+        const val EXTRA_TAB = "tab"
+        const val EXTRA_WEEK = "week"
     }
 
     private lateinit var store: Store
@@ -22,7 +25,8 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = Store(this)
-        tab = savedInstanceState?.getInt("tab") ?: 0
+        tab = savedInstanceState?.getInt("tab") ?: intent.getIntExtra(EXTRA_TAB, 0)
+        if (intent.getBooleanExtra(EXTRA_WEEK, false)) stats.week = true
         // Avant l'accueil, c'est lui qui demande les autorisations, notifications comprises.
         // Qui a déjà donné l'accès aux données d'usage avait déjà installé l'appli : pas d'accueil.
         if (!store.onboarded && Usage.hasPermission(this)) store.onboarded = true
@@ -35,6 +39,13 @@ class MainActivity : Activity() {
         Notif.onResult(this, requestCode, grantResults)
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.hasExtra(EXTRA_TAB)) tab = intent.getIntExtra(EXTRA_TAB, 0)
+        if (intent.getBooleanExtra(EXTRA_WEEK, false)) stats.week = true
+    }
+
     override fun onResume() {
         super.onResume()
         if (!store.onboarded) {
@@ -43,6 +54,7 @@ class MainActivity : Activity() {
             return
         }
         visible = true
+        WeeklyReport.schedule(this)
         Pomodoro.sync(this)
         Guard.start(this)
         render()
@@ -255,6 +267,17 @@ class MainActivity : Activity() {
             else -> null
         }
         if (status != null) col.text(status, 15f, Ui.MUTED, top = 16)
+        History.streak(this)?.let { n ->
+            col.text(
+                when (n) {
+                    0 -> tv("Série interrompue aujourd'hui : tu as dépassé une règle. Demain, on repart.",
+                        "Série interrompue aujourd'hui : vous avez dépassé une règle. Demain, on repart.")
+                    1 -> tv("1 jour sans dépasser tes règles.", "1 jour sans dépasser vos règles.")
+                    else -> tv("$n jours de suite sans dépasser tes règles.", "$n jours de suite sans dépasser vos règles.")
+                },
+                15f, if (n == 0) Ui.MUTED else Ui.OK, Ui.BODY_BOLD, 6
+            )
+        }
         if (store.cravedToday > 0) {
             col.text(tv("Tu as forcé le blocage ${store.cravedToday} fois aujourd'hui.", "Vous avez forcé le blocage ${store.cravedToday} fois aujourd'hui."), 15f, Ui.ACCENT, top = 4)
         }
