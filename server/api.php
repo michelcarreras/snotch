@@ -25,49 +25,13 @@ function clean(string $s, int $max): string {
     return mb_substr($s, 0, $max);
 }
 
-$configFile = __DIR__ . '/config.php';
-$config = file_exists($configFile) ? require $configFile : [];
-// Base créée quand l'appli s'appelait TP Tempus Fugit : reprise si elle existe déjà.
-$oldDb = __DIR__ . '/data/tempus-fugit.sqlite';
-$defaultDb = file_exists($oldDb) ? $oldDb : __DIR__ . '/data/snotch.sqlite';
-$dsn = $config['dsn'] ?? ('sqlite:' . $defaultDb);
-
 try {
-    if (strpos($dsn, 'sqlite:') === 0) {
-        $dir = dirname(substr($dsn, 7));
-        if (!is_dir($dir)) mkdir($dir, 0755, true);
-    }
-    $db = new PDO($dsn, $config['user'] ?? null, $config['pass'] ?? null, [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-    ]);
+    require __DIR__ . '/db.php';
 } catch (Exception $e) {
     fail('Base de données indisponible', 500);
 }
 
-// Schéma portable SQLite / MySQL : pas d'auto-incrément, clés générées en PHP.
-$db->exec('CREATE TABLE IF NOT EXISTS sn_groups (
-    code VARCHAR(8) PRIMARY KEY, name VARCHAR(60) NOT NULL, limit_min INT NOT NULL, created_at INT NOT NULL)');
-$db->exec('CREATE TABLE IF NOT EXISTS sn_members (
-    token VARCHAR(40) PRIMARY KEY, id VARCHAR(12) NOT NULL, group_code VARCHAR(8) NOT NULL,
-    name VARCHAR(40) NOT NULL, joined_at INT NOT NULL)');
-$db->exec('CREATE TABLE IF NOT EXISTS sn_usage (
-    member_id VARCHAR(12) NOT NULL, day VARCHAR(10) NOT NULL, minutes INT NOT NULL, updated_at INT NOT NULL,
-    PRIMARY KEY (member_id, day))');
-$db->exec('CREATE TABLE IF NOT EXISTS sn_events (
-    id VARCHAR(12) PRIMARY KEY, group_code VARCHAR(8) NOT NULL, member_id VARCHAR(12) NOT NULL,
-    name VARCHAR(40) NOT NULL, text VARCHAR(160) NOT NULL, created_at INT NOT NULL)');
-$db->exec('CREATE TABLE IF NOT EXISTS sn_fails (who VARCHAR(64) NOT NULL, failed_at INT NOT NULL)');
-
-// Règles du groupe ajoutées en 1.4 : plage horaire commune. Colonnes ajoutées aux bases existantes.
-try {
-    $db->query('SELECT sched_on FROM sn_groups LIMIT 1');
-} catch (Exception $e) {
-    foreach (['sched_on INT NOT NULL DEFAULT 0', 'sched_start INT NOT NULL DEFAULT 1320',
-              'sched_end INT NOT NULL DEFAULT 420', 'sched_days INT NOT NULL DEFAULT 127'] as $col) {
-        $db->exec("ALTER TABLE sn_groups ADD COLUMN $col");
-    }
-}
+const INVITE_TTL = 48 * 3600;
 
 // Ouvert dans un navigateur : simple test que PHP et la base fonctionnent.
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -119,17 +83,20 @@ function event(PDO $db, array $m, string $text): void {
 }
 
 function status(PDO $db, array $m, string $day): array {
-    $g = $db->prepare('SELECT code, name, limit_min, sched_on, sched_start, sched_end, sched_days FROM sn_groups WHERE code = ?');
+    $g = $db->prepare('SELECT code, name, limit_min, sched_on, sched_start, sched_end, sched_days, invite, invite_until
+        FROM sn_groups WHERE code = ?');
     $g->execute([$m['group_code']]);
     $group = $g->fetch();
     if (!$group) fail('Groupe introuvable', 404);
-    foreach (['limit_min', 'sched_on', 'sched_start', 'sched_end', 'sched_days'] as $k) $group[$k] = (int)$group[$k];
+    foreach (['limit_min', 'sched_on', 'sched_start', 'sched_end', 'sched_days', 'invite_until'] as $k) $group[$k] = (int)$group[$k];
+    // Code d'invitation en cours, visible par tous les membres ; vide s'il a expiré.
+    if ($group['invite_until'] <= time()) { $group['invite'] = ''; $group['invite_until'] = 0; }
 
-    $st = $db->prepare('SELECT m.id, m.name, COALESCE(u.minutes, 0) AS minutes
+    $st = $db->prepare('SELECT m.id, m.name, COALESCE(u.minutes, 0) AS minutes, COALESCE(u.craved, 0) AS craved
         FROM sn_members m LEFT JOIN sn_usage u ON u.member_id = m.id AND u.day = ?
         WHERE m.group_code = ? ORDER BY m.joined_at');
     $st->execute([$day, $m['group_code']]);
-    $members = array_map(function ($r) { $r['minutes'] = (int)$r['minutes']; return $r; }, $st->fetchAll());
+    $members = array_map(function ($r) { $r['minutes'] = (int)$r['minutes']; $r['craved'] = (int)$r['craved']; return $r; }, $st->fetchAll());
 
     $ev = $db->prepare('SELECT member_id AS member, name, text, created_at AS at FROM sn_events
         WHERE group_code = ? ORDER BY created_at DESC LIMIT 20');
@@ -161,30 +128,42 @@ switch ($action) {
         $f = $db->prepare('SELECT COUNT(*) FROM sn_fails WHERE who = ?');
         $f->execute([$who]);
         if ((int)$f->fetchColumn() >= 30) fail('Trop d\'essais, réessaie dans une heure', 429);
-        $g = $db->prepare('SELECT code FROM sn_groups WHERE code = ?');
-        $g->execute([$code]);
-        if (!$g->fetch()) {
+        // Seul un code d'invitation encore valable permet d'entrer ; le code du groupe ne sert plus.
+        $g = $db->prepare("SELECT code FROM sn_groups WHERE invite = ? AND invite <> '' AND invite_until > ?");
+        $g->execute([$code, time()]);
+        $group = $g->fetch();
+        if (!$group) {
             $db->prepare('INSERT INTO sn_fails (who, failed_at) VALUES (?, ?)')->execute([$who, time()]);
-            fail('Aucun groupe avec ce code', 404);
+            fail('Code inconnu ou expiré. Demande un nouveau code à un membre du groupe.', 404);
         }
-        $m = addMember($db, $code, $name);
+        $m = addMember($db, $group['code'], $name);
         out(status($db, $m, $day) + ['token' => $m['token']]);
 
     case 'report':
+        // Seulement le temps total du jour et le nombre de craquages : jamais le détail par appli.
         $m = member($db, $in);
         $minutes = max(0, min(24 * 60, (int)($in['minutes'] ?? 0)));
+        $craved = max(0, min(999, (int)($in['craved'] ?? 0)));
         $db->prepare('DELETE FROM sn_usage WHERE member_id = ? AND day = ?')->execute([$m['id'], $day]);
-        $db->prepare('INSERT INTO sn_usage (member_id, day, minutes, updated_at) VALUES (?, ?, ?, ?)')
-           ->execute([$m['id'], $day, $minutes, time()]);
+        $db->prepare('INSERT INTO sn_usage (member_id, day, minutes, craved, updated_at) VALUES (?, ?, ?, ?, ?)')
+           ->execute([$m['id'], $day, $minutes, $craved, time()]);
+        out(status($db, $m, $day));
+
+    case 'invite':
+        // Nouveau code valable 48 h ; il remplace le précédent, qui cesse aussitôt de marcher.
+        $m = member($db, $in);
+        $invite = rid(6);
+        $db->prepare('UPDATE sn_groups SET invite = ?, invite_until = ? WHERE code = ?')
+           ->execute([$invite, time() + INVITE_TTL, $m['group_code']]);
         out(status($db, $m, $day));
 
     case 'status':
         out(status($db, member($db, $in), $day));
 
     case 'snitch':
+        // Le nom de l'appli n'est ni demandé ni gardé, même si une ancienne version l'envoie.
         $m = member($db, $in);
-        $app = clean((string)($in['app'] ?? 'une appli'), 60);
-        event($db, $m, "a craqué sur $app");
+        event($db, $m, 'a craqué');
         out(['ok' => true]);
 
     case 'rules':

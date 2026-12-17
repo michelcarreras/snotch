@@ -14,8 +14,10 @@ Le mode groupe est facultatif. Si tu rejoins ou crées un groupe, l'appli envoie
 
 - le prénom ou pseudo que tu as choisi ;
 - le nom du groupe et ses règles (temps commun, plage horaire), si tu crées le groupe ou modifies ses règles ;
-- chaque jour, le nombre de minutes passées sur les applis que tu as choisi de bloquer ;
-- le nom de l'appli quand tu forces un blocage.
+- chaque jour, le temps total passé sur les applis que tu surveilles et le nombre de fois où tu as forcé un blocage ;
+- le fait que tu as forcé un blocage, sans le nom de l'appli.
+
+Ni le nom ni le temps d'une appli en particulier ne sont envoyés.
 
 Le serveur renvoie ces mêmes informations aux autres membres du groupe. Ce serveur est celui de l'éditeur, hébergé chez tarkalys.com. Comme pour tout site web, il voit aussi ton adresse IP.
 
@@ -35,7 +37,7 @@ La version distribuée sur Google Play utilise l'API AccessibilityService d'Andr
 
 - Le service reçoit uniquement les changements de fenêtre et n'en garde que le nom de l'appli (par exemple `com.instagram.android`).
 - Il n'a pas accès au contenu de l'écran (`canRetrieveWindowContent` désactivé) : il ne lit ni texte, ni saisie, ni messages, ni mots de passe.
-- Ce nom d'appli reste sur le téléphone, sauf en mode groupe : quand tu forces un blocage, le nom de l'appli bloquée est envoyé au serveur du groupe, qui le montre aux autres membres.
+- Ce nom d'appli reste sur le téléphone, y compris en mode groupe.
 - L'appli explique cet usage et demande l'accord de l'utilisateur avant d'ouvrir les réglages d'accessibilité. Le service se désactive à tout moment dans Réglages > Accessibilité, et l'appli ne bloque jamais sa désinstallation.
 
 ## Autorisations
