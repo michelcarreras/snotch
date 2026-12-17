@@ -30,7 +30,7 @@ class AppsActivity : Activity() {
         selected += store.blocked
 
         val root = column().apply {
-            setPadding(dp(22), dp(18), dp(22), dp(16))
+            setPadding(dp(22), dp(4), dp(22), dp(16))
         }
         root.title("Applis à bloquer")
         count = root.text("", 15f, Ui.MUTED, top = 4)
@@ -54,7 +54,11 @@ class AppsActivity : Activity() {
         setContentView(android.widget.FrameLayout(this).apply {
             setBackgroundColor(Ui.PAPER)
             fitsSystemWindows = true
-            addView(root, android.widget.FrameLayout.LayoutParams(-1, -1))
+            addView(android.widget.LinearLayout(this@AppsActivity).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                addView(backBar())
+                addView(root, android.widget.LinearLayout.LayoutParams(-1, 0, 1f))
+            }, android.widget.FrameLayout.LayoutParams(-1, -1))
         })
 
         search.addTextChangedListener(object : TextWatcher {

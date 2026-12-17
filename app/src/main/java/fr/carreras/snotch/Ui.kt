@@ -40,16 +40,41 @@ object Ui {
     fun Context.dp(v: Int): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
 
-    /** Page défilante avec marges. Renvoie la colonne où ajouter le contenu. */
-    fun Activity.page(): LinearLayout {
-        val scroll = ScrollView(this).apply {
+    /** Flèche de retour en haut à gauche. */
+    fun Activity.backBar(): View {
+        val tv = TextView(this).apply {
+            text = "←"
+            textSize = 26f
+            setTextColor(INK)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(22), 0, dp(22), 0)
+            contentDescription = "Retour"
+            setOnClickListener { finish() }
+        }
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(tv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(52)))
+        }
+        return bar
+    }
+
+    /**
+     * Page défilante avec marges. Renvoie la colonne où ajouter le contenu.
+     * back = flèche de retour en haut ; bottom = barre fixe en bas (onglets).
+     */
+    fun Activity.page(back: Boolean = true, bottom: View? = null): LinearLayout {
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val col = column().apply { setPadding(dp(22), dp(if (back) 4 else 18), dp(22), dp(40)) }
+        scroll.addView(col)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             setBackgroundColor(PAPER)
-            isFillViewport = true
             fitsSystemWindows = true
         }
-        val col = column().apply { setPadding(dp(22), dp(18), dp(22), dp(40)) }
-        scroll.addView(col)
-        setContentView(scroll)
+        if (back) root.addView(backBar())
+        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        if (bottom != null) root.addView(bottom)
+        setContentView(root)
         return col
     }
 
