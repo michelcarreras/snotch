@@ -58,6 +58,7 @@ object Rules {
 
     /** null = autorisé. Sinon, la phrase affichée sur l'écran de blocage. */
     fun blockReason(ctx: Context, store: Store, pkg: String): String? {
+        Pomodoro.blockReason(ctx, store, pkg)?.let { return it }
         if (pkg !in store.blocked) return null
         // En mode strict, un contournement accordé avant la concentration ne la traverse pas.
         val strictFocus = store.strictFocus && focusActive(store)

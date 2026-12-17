@@ -31,6 +31,12 @@ class SettingsActivity : Activity() {
         stepper(col, "Durée de concentration (pomodoro)",
             { "${store.pomoFocusMin} min" }, 5) { store.pomoFocusMin += it }
         stepper(col, "Durée de la pause", { "${store.pomoBreakMin} min" }, 1) { store.pomoBreakMin += it }
+        toggle(col, "Téléphone et SMS pendant un pomodoro", store.pomoCalls,
+            "Les appels et l'appli Messages restent utilisables, le reste est fermé."
+        ) { store.pomoCalls = it }
+        col.wideButton("Applis autorisées pendant un pomodoro", top = 8) {
+            startActivity(Intent(this, AppsActivity::class.java).putExtra(AppsActivity.EXTRA_POMO, true))
+        }
 
         // --- contournements ---
         col.label("Ouvrir quand même")
