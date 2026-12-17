@@ -10,7 +10,6 @@ import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import org.json.JSONObject
 
 class MainActivity : Activity() {
 
@@ -245,62 +244,100 @@ class MainActivity : Activity() {
     }
 
     private fun appsTab(col: LinearLayout) {
-        val b = Rules.budget(this, store, fresh = true)
+        val rules = store.rules
+        val none = store.blocked.isEmpty()
+        val b = Rules.tightest(this, store, fresh = true)
         val focus = Rules.focusActive(store)
-        val sched = Rules.inSchedule(store)
-        col.label(if (b.group) "Temps restant pour le groupe" else "Temps restant aujourd'hui", 22)
+        col.label(if (b?.group == true) "Temps restant pour le groupe ${b.name}" else "Temps restant aujourd'hui", 22)
         val big = when {
-            store.blocked.isEmpty() -> "—"
-            focus || sched -> "0 min"
+            none || b == null -> "—"
+            focus -> "0 min"
             else -> Store.duration(b.remainingMs)
         }
-        col.text(big, 56f, if (b.exhausted || focus || sched) Ui.ACCENT else Ui.INK, Ui.DISPLAY, 2)
-        val frac = if (b.limitMs == 0L) 1f else b.usedMs.toFloat() / b.limitMs
-        col.bar(frac, 6)
+        col.text(big, 56f, if (b?.exhausted == true || focus) Ui.ACCENT else Ui.INK, Ui.DISPLAY, 2)
+        if (b != null) col.bar(if (b.limitMs == 0L) 1f else b.usedMs.toFloat() / b.limitMs, 6)
         val status = when {
-            store.blocked.isEmpty() -> tv("Choisis d'abord les applis à surveiller.", "Choisissez d'abord les applications à surveiller.")
+            none -> tv("Crée une règle pour choisir les applis à surveiller.", "Créez une règle pour choisir les applications à surveiller.")
             focus -> "Concentration en cours jusqu'à ${Rules.clock(store.focusUntil)} : les applis choisies sont bloquées."
-            sched -> "Plage bloquée jusqu'à ${Store.hhmm(store.scheduleEnd)}."
-            else -> "${Store.duration(b.usedMs)} utilisées sur ${Store.duration(b.limitMs)}."
+            b == null -> "Aucune limite par jour."
+            else -> "${Store.duration(b.usedMs)} utilisées sur ${Store.duration(b.limitMs)}" +
+                (if (b.group) "." else if (rules.size > 1) " (règle « ${b.name} »)." else ".")
         }
         col.text(status, 15f, Ui.MUTED, top = 8)
         if (store.cravedToday > 0) {
             col.text(tv("Tu as forcé le blocage ${store.cravedToday} fois aujourd'hui.", "Vous avez forcé le blocage ${store.cravedToday} fois aujourd'hui."), 15f, Ui.ACCENT, top = 4)
         }
 
-        col.label("Applis bloquées")
+        col.label(tv("Tes règles", "Vos règles"))
+        if (rules.isEmpty()) col.text("Aucune pour l'instant.", 15f, Ui.MUTED, top = 8)
         val usage = Usage.today(this)
-        if (store.blocked.isEmpty()) {
-            col.text("Aucune pour l'instant.", 15f, Ui.MUTED, top = 8)
-        } else {
-            store.blocked.sortedByDescending { usage[it] ?: 0L }.forEach { pkg ->
-                appLine(col, pkg, Store.duration(usage[pkg] ?: 0L))
-            }
-        }
-        col.wideButton("Choisir les applis", primary = store.blocked.isEmpty()) {
+        for (r in rules) ruleBlock(col, r, usage)
+        col.wideButton("Nouvelle règle", primary = none, top = 20) {
             startActivity(Intent(this, AppsActivity::class.java))
         }
+        col.text(tv("Une règle vaut pour une appli seule ou pour plusieurs applis ensemble. Si une appli est concernée par plusieurs règles, ou par un groupe, c'est la plus stricte qui bloque.",
+            "Une règle vaut pour une application seule ou pour plusieurs applications ensemble. Si une application est concernée par plusieurs règles, ou par un groupe, c'est la plus stricte qui bloque."),
+            14f, Ui.MUTED, top = 10)
+    }
 
-        col.label("Règles")
-        val lines = mutableListOf<String>()
-        lines += if (store.dailyLimitMin == 0) "Bloquées toute la journée"
-        else "Limite de ${Store.duration(store.dailyLimitMin * 60_000L)} par jour"
-        if (store.scheduleOn) lines += "Plage bloquée de ${Store.hhmm(store.scheduleStart)} à ${Store.hhmm(store.scheduleEnd)}"
-        col.text(lines.joinToString("\n"), 16f, top = 8)
-        col.wideButton("Modifier les règles") { startActivity(Intent(this, RulesActivity::class.java)) }
+    /** Une règle : nom, temps utilisé sur sa limite, plage, puis ses applis. Toucher ouvre son réglage. */
+    private fun ruleBlock(col: LinearLayout, r: AppRule, usage: Map<String, Long>) {
+        val box = column().apply {
+            setPadding(0, dp(16), 0, dp(4))
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, RuleActivity::class.java).putExtra(AppsActivity.EXTRA_RULE, r.id))
+            }
+        }
+        val head = row()
+        head.addView(TextView(this).apply {
+            text = r.name; textSize = 17f; setTextColor(Ui.INK); typeface = Ui.BODY_BOLD; isSingleLine = true
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        head.addView(TextView(this).apply { text = "Modifier"; textSize = 14f; setTextColor(Ui.ACCENT) })
+        box.addView(head)
+
+        val used = r.apps.sumOf { usage[it] ?: 0L }
+        val lines = mutableListOf(when {
+            !r.hasLimit -> "Sans limite par jour"
+            r.limitMin == 0 -> "Bloquée toute la journée"
+            else -> "${Store.duration(used)} sur ${Store.duration(r.limitMin * 60_000L)} par jour"
+        })
+        if (r.schedOn) lines += "Plage bloquée ${r.schedule.describe()}"
+        box.text(lines.joinToString("\n"), 14f, Ui.MUTED, top = 2)
+        if (r.hasLimit && r.limitMin > 0) box.bar(used.toFloat() / (r.limitMin * 60_000L), 6)
+        if (r.apps.isEmpty()) box.text("Aucune appli.", 14f, Ui.MUTED, top = 4)
+        r.apps.sortedByDescending { usage[it] ?: 0L }.forEach { pkg ->
+            appLine(box, pkg, Store.duration(usage[pkg] ?: 0L))
+        }
+        col.addView(box)
+        col.rule(12)
     }
 
     private fun groupTab(col: LinearLayout) {
-        if (store.inGroup) {
-            val st = runCatching { JSONObject(store.groupStatus) }.getOrNull()
-            val name = st?.optJSONObject("group")?.optString("name") ?: "…"
-            val n = st?.optJSONArray("members")?.length() ?: 0
-            col.text("$name · $n membre${if (n > 1) "s" else ""}", 18f, top = 10)
-        } else {
+        val groups = store.groups
+        if (groups.isEmpty()) {
             col.text(tv("Réduis ton temps d'écran à plusieurs : un temps commun, et le groupe est prévenu quand quelqu'un craque.",
                 "Réduisez votre temps d'écran à plusieurs : un temps commun, et le groupe est prévenu quand quelqu'un craque."), 15f, Ui.MUTED, top = 10)
         }
-        col.wideButton(if (store.inGroup) "Voir le groupe" else "Créer ou rejoindre un groupe", primary = !store.inGroup, top = 20) {
+        for (g in groups) {
+            val box = column().apply {
+                setPadding(0, dp(14), 0, dp(4))
+                setOnClickListener {
+                    startActivity(Intent(this@MainActivity, GroupActivity::class.java).putExtra(GroupActivity.EXTRA_TOKEN, g.token))
+                }
+            }
+            val n = g.memberCount
+            box.text(g.name, 18f, Ui.INK, Ui.BODY_BOLD)
+            val lines = mutableListOf("$n membre${if (n > 1) "s" else ""}")
+            Rules.groupBudget(this, store, g)?.let {
+                lines += "${Store.duration(it.remainingMs)} restantes sur ${Store.duration(it.limitMs)}"
+            }
+            if (g.schedule.on) lines += "plage bloquée ${g.schedule.describe()}"
+            box.text(lines.joinToString(" · "), 14f, Ui.MUTED, top = 2)
+            col.addView(box)
+            col.rule(12)
+        }
+        col.wideButton(if (groups.isEmpty()) "Créer ou rejoindre un groupe" else "Créer ou rejoindre un autre groupe",
+            primary = groups.isEmpty(), top = 20) {
             startActivity(Intent(this, GroupActivity::class.java))
         }
     }

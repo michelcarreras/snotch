@@ -13,15 +13,23 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Créer, rejoindre et suivre un groupe. */
+/**
+ * Sans [EXTRA_TOKEN] : la liste de mes groupes, et de quoi en créer ou en rejoindre un autre.
+ * Avec : un groupe, ses règles, ses membres et son activité.
+ */
 class GroupActivity : Activity() {
 
     private lateinit var store: Store
     private var busy = false
+    /** Groupe affiché, null = liste et formulaire. */
+    private var token: String? = null
+    /** Règles du groupe en cours de modification (null = affichage). */
+    private var editing: JSONObject? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = Store(this)
+        token = intent.getStringExtra(EXTRA_TOKEN)?.takeIf { store.group(it) != null }
         render()
         if (store.inGroup) refresh()
     }
@@ -29,32 +37,55 @@ class GroupActivity : Activity() {
     override fun onResume() {
         super.onResume()
         // Retour des réglages de notifications : la mention « alertes coupées » se met à jour.
-        if (store.inGroup) render()
+        if (editing == null) render()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         Notif.onResult(this, requestCode, grantResults)
-        if (store.inGroup && !isFinishing) render()
+        if (!isFinishing && editing == null) render()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        when {
+            editing != null -> { editing = null; render() }
+            else -> super.onBackPressed()
+        }
     }
 
     private fun render() {
-        if (store.inGroup) renderGroup() else renderJoin()
+        val g = store.group(token)
+        when {
+            g == null -> renderList()
+            editing != null -> renderEdit(g)
+            else -> renderGroup(g)
+        }
     }
 
-    // ---------- pas encore de groupe ----------
+    // ---------- mes groupes, créer ou rejoindre ----------
 
-    private fun renderJoin() {
+    private fun renderList() {
         val col = page()
-        col.title("Groupe")
-        col.text("Un temps d'écran commun pour tout le groupe. Quand quelqu'un force un blocage, les autres reçoivent une notification.", 15f, Ui.MUTED, top = 6)
+        val groups = store.groups
+        col.title("Groupes")
+        col.text("Un temps d'écran commun pour tout le groupe. Quand quelqu'un force un blocage, les autres reçoivent une notification. Tu peux être dans plusieurs groupes, chacun avec ses règles."
+            .let { tv(it, "Un temps d'écran commun pour tout le groupe. Quand quelqu'un force un blocage, les autres reçoivent une notification. Vous pouvez être dans plusieurs groupes, chacun avec ses règles.") },
+            15f, Ui.MUTED, top = 6)
+
+        if (groups.isNotEmpty()) {
+            col.label(tv("Tes groupes", "Vos groupes"))
+            for (g in groups) groupLine(col, g)
+        }
 
         col.label(tv("Ton prénom", "Votre prénom"))
         val name = col.field("Prénom", store.myName)
 
-        col.label("Créer un groupe")
+        col.label(if (groups.isEmpty()) "Créer un groupe" else "Créer un autre groupe")
         val gName = col.field("Nom du groupe")
         val gLimit = col.field("Minutes par jour pour le groupe, ex. 120", numeric = true)
+        col.text("Tu pourras ajouter une plage horaire ensuite, dans les règles du groupe."
+            .let { tv(it, "Vous pourrez ajouter une plage horaire ensuite, dans les règles du groupe.") }, 13f, Ui.MUTED, top = 6)
         col.wideButton("Créer", primary = true) {
             if (!saveIdentity(name.text.toString())) return@wideButton
             val limit = gLimit.text.toString().trim().toIntOrNull()
@@ -65,12 +96,13 @@ class GroupActivity : Activity() {
             askConsent { joinWith(body) }
         }
 
-        col.label("Rejoindre un groupe")
+        col.label(if (groups.isEmpty()) "Rejoindre un groupe" else "Rejoindre un autre groupe")
         val code = col.field("Code à 6 caractères")
         col.wideButton("Rejoindre") {
             if (!saveIdentity(name.text.toString())) return@wideButton
             val c = code.text.toString().trim().uppercase()
             if (c.length < 4) { toast(tv("Entre le code donné par un membre du groupe.", "Entrez le code donné par un membre du groupe.")); return@wideButton }
+            if (store.groups.any { it.code == c }) { toast(tv("Tu es déjà dans ce groupe.", "Vous êtes déjà dans ce groupe.")); return@wideButton }
             askConsent { joinWith(JSONObject().put("action", "join").put("name", store.myName).put("code", c)) }
         }
     }
@@ -112,29 +144,56 @@ class GroupActivity : Activity() {
         Group.async(store.serverUrl, body) { r, err ->
             busy = false
             if (r == null) { toast("Échec : $err"); return@async }
-            store.groupToken = r.getString("token")
-            store.lastSeenEvent = 0
+            val t = r.getString("token")
+            r.remove("token")
+            r.put("day", Store.today())
+            store.addGroup(GroupRef(t, r.toString(), 0))
+            token = t
             // Alertes du groupe (« X a craqué ») : demandées ici, au moment où elles servent.
             Notif.ask(this)
             refresh()
         }
     }
 
+    /** Une ligne cliquable par groupe : nom, membres, temps restant. */
+    private fun groupLine(col: LinearLayout, g: GroupRef) {
+        val r = row().apply {
+            setPadding(0, dp(12), 0, dp(4))
+            setOnClickListener {
+                startActivity(Intent(this@GroupActivity, GroupActivity::class.java).putExtra(EXTRA_TOKEN, g.token))
+            }
+        }
+        val texts = column()
+        texts.text(g.name, 17f, Ui.INK, Ui.BODY_BOLD)
+        texts.text(summary(g), 14f, Ui.MUTED, top = 2)
+        r.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
+        r.addView(TextView(this).apply { text = "›"; textSize = 24f; setTextColor(Ui.MUTED) })
+        col.addView(r)
+    }
+
+    private fun summary(g: GroupRef): String {
+        val n = g.memberCount
+        val parts = mutableListOf("$n membre${if (n > 1) "s" else ""}")
+        Rules.groupBudget(this, store, g)?.let { parts += "${Store.duration(it.remainingMs)} restantes" }
+        if (g.schedule.on) parts += "plage ${g.schedule.describe()}"
+        return parts.joinToString(" · ")
+    }
+
     // ---------- dans un groupe ----------
 
     private fun refresh() {
-        Group.sync(this) { if (!isFinishing) render() }
+        Group.sync(this) { if (!isFinishing && editing == null && token != null) render() }
     }
 
-    private fun renderGroup() {
+    private fun renderGroup(ref: GroupRef) {
         val col = page()
-        val st = runCatching { JSONObject(store.groupStatus) }.getOrNull()
+        val st = ref.st
         val g = st?.optJSONObject("group")
-        col.title(g?.optString("name") ?: "Groupe")
+        col.title(ref.name)
         if (st == null || g == null) {
             col.text("Connexion au serveur…", 15f, Ui.MUTED, top = 8)
             col.wideButton("Réessayer") { refresh() }
-            leaveButton(col)
+            leaveButton(col, ref)
             return
         }
         val code = g.optString("code")
@@ -149,6 +208,19 @@ class GroupActivity : Activity() {
         col.text(Store.duration(left * 60_000L), 48f, if (left == 0) Ui.ACCENT else Ui.INK, Ui.DISPLAY, 2)
         col.bar(if (limit == 0) 1f else total.toFloat() / limit, 6)
         col.text("$total min utilisées sur $limit.", 15f, Ui.MUTED, top = 8)
+
+        col.label("Règles du groupe")
+        val lines = mutableListOf(
+            if (limit == 0) "Applis bloquées toute la journée" else "Temps commun : ${Store.duration(limit * 60_000L)} par jour"
+        )
+        lines += if (ref.schedule.on) "Plage bloquée ${ref.schedule.describe()}" else "Pas de plage horaire"
+        col.text(lines.joinToString("\n"), 16f, top = 8)
+        col.text(tv("Elles s'appliquent à toutes tes applis surveillées, en plus de tes propres règles : la plus stricte bloque. Tout membre peut les modifier, le groupe est prévenu.",
+            "Elles s'appliquent à toutes vos applications surveillées, en plus de vos propres règles : la plus stricte bloque. Tout membre peut les modifier, le groupe est prévenu."), 14f, Ui.MUTED, top = 6)
+        col.wideButton("Modifier les règles du groupe") {
+            editing = JSONObject(g.toString())
+            render()
+        }
 
         col.label("Membres")
         if (members != null) {
@@ -197,40 +269,79 @@ class GroupActivity : Activity() {
             "Actualiser" to { refresh() },
             top = 16
         )
-        leaveButton(col)
+        leaveButton(col, ref)
     }
 
-    private fun leaveButton(col: LinearLayout) {
+    // ---------- modifier les règles du groupe ----------
+
+    private fun renderEdit(ref: GroupRef) {
+        val e = editing ?: return
+        val col = page()
+        col.title("Règles de ${ref.name}")
+        col.label("Temps commun par jour")
+        col.text("Cumulé sur tous les membres. À zéro, les applis surveillées restent fermées toute la journée.", 14f, Ui.MUTED, top = 6)
+        limitEditor(col, e.optInt("limit_min", 120), allowNone = false) { e.put("limit_min", it) }
+
+        col.label("Plage bloquée")
+        col.text("Pendant ce créneau, les applis surveillées de tous les membres sont fermées.", 14f, Ui.MUTED, top = 6)
+        val initial = Schedule(e.optInt("sched_on") != 0, e.optInt("sched_start", 22 * 60),
+            e.optInt("sched_end", 7 * 60), e.optInt("sched_days", 0b1111111))
+        scheduleEditor(col, initial) { s ->
+            e.put("sched_on", if (s.on) 1 else 0).put("sched_start", s.start)
+                .put("sched_end", s.end).put("sched_days", s.days)
+        }
+
+        col.wideButton("Enregistrer", primary = true, top = 28) { saveRules(ref, e) }
+        col.wideButton("Annuler", top = 10) { editing = null; render() }
+    }
+
+    private fun saveRules(ref: GroupRef, e: JSONObject) {
+        if (busy) return
+        busy = true
+        val body = JSONObject().put("action", "rules").put("token", ref.token).put("day", Store.today())
+        for (k in listOf("limit_min", "sched_on", "sched_start", "sched_end", "sched_days")) body.put(k, e.opt(k))
+        Group.async(store.serverUrl, body) { r, err ->
+            busy = false
+            if (r == null) { toast("Échec : $err"); return@async }
+            Group.keep(this, store, ref.token, r, named = false)
+            editing = null
+            if (!isFinishing && !isDestroyed) render()
+        }
+    }
+
+    private fun leaveButton(col: LinearLayout, ref: GroupRef) {
         col.wideButton("Quitter le groupe", top = 10) {
             AlertDialog.Builder(this)
-                .setMessage(tv("Quitter ce groupe ? Tu reviendras à ta limite perso.", "Quitter ce groupe ? Vous reviendrez à votre limite personnelle."))
-                .setPositiveButton("Quitter") { _, _ -> leave() }
+                .setMessage(tv("Quitter le groupe ${ref.name} ? Ses règles ne s'appliqueront plus à toi.",
+                    "Quitter le groupe ${ref.name} ? Ses règles ne s'appliqueront plus à vous."))
+                .setPositiveButton("Quitter") { _, _ -> leave(ref) }
                 .setNegativeButton("Annuler", null)
                 .show()
         }
     }
 
     /** On n'oublie le groupe que si le serveur a bien retiré le membre, sauf choix contraire. */
-    private fun leave() {
+    private fun leave(ref: GroupRef) {
         if (busy) return
         busy = true
-        val body = JSONObject().put("action", "leave").put("token", store.groupToken)
+        val body = JSONObject().put("action", "leave").put("token", ref.token)
         Group.async(store.serverUrl, body) { r, err ->
             busy = false
             if (r != null || err == NOT_A_MEMBER) {
-                forget()
+                forget(ref)
             } else if (!isFinishing && !isDestroyed) {
                 AlertDialog.Builder(this)
                     .setMessage(tv("Le serveur n'a pas répondu ($err). Si tu quittes quand même, tu resteras dans la liste du groupe.", "Le serveur n'a pas répondu ($err). Si vous quittez quand même, vous resterez dans la liste du groupe."))
-                    .setPositiveButton("Quitter quand même") { _, _ -> forget() }
+                    .setPositiveButton("Quitter quand même") { _, _ -> forget(ref) }
                     .setNegativeButton("Annuler", null)
                     .show()
             }
         }
     }
 
-    private fun forget() {
-        store.leaveGroup()
+    private fun forget(ref: GroupRef) {
+        store.leaveGroup(ref.token)
+        token = null
         if (!isFinishing && !isDestroyed) render()
     }
 
@@ -247,5 +358,6 @@ class GroupActivity : Activity() {
     companion object {
         /** Message du serveur (api.php) quand le membre n'existe plus. */
         private const val NOT_A_MEMBER = "Tu ne fais plus partie de ce groupe"
+        const val EXTRA_TOKEN = "token"
     }
 }

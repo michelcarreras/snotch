@@ -5,12 +5,11 @@ Appli Android qui bloque les applis qui te font perdre du temps, seul ou à plus
 ## Ce qu'elle fait
 
 - **Blocage** des applis que tu choisis (Instagram, TikTok, YouTube…). Quand une règle s'applique, un écran « Refusé. » passe devant l'appli.
-- **Temps autorisé par jour**, cumulé sur toutes les applis bloquées. À 0, elles restent fermées toute la journée.
-- **Plage bloquée** (par exemple 22:00 → 07:00, jours au choix).
+- **Règles** pour une appli seule ou pour plusieurs applis ensemble, chacune avec son temps autorisé par jour (cumulé sur ses applis, à 0 elles restent fermées) et sa plage bloquée (par exemple 22:00 → 07:00, jours au choix). Si plusieurs règles touchent la même appli, la plus stricte bloque.
 - **Pomodoro** avec sablier : durées au choix, notifications coupées (Ne pas déranger), toutes les autres applis fermées sauf le téléphone, les SMS et une liste à toi. On en sort en l’arrêtant après un avertissement. Sessions de 50 min, 1 h ou 2 h pour tes applis bloquées.
 - **Ouvrir quand même** : 15 secondes d'attente, puis 5 minutes d'accès. Le compteur de craquages du jour augmente, et le groupe est prévenu.
 - **Temps d'écran du jour**, total et par appli.
-- **Groupe** : un temps commun pour tout le monde, la liste des membres avec leur temps du jour, et une notification quand quelqu'un craque.
+- **Groupes** : on peut en rejoindre plusieurs. Chacun a ses règles (temps commun, plage bloquée facultative) visibles et modifiables par tous ses membres, la liste des membres avec leur temps du jour, et une notification quand quelqu'un craque. Les règles des groupes s'ajoutent aux règles perso.
 
 ## Installer l'appli
 
@@ -74,7 +73,7 @@ Le groupe passe par un petit serveur PHP, un seul fichier : `server/api.php`. Il
 
 L'adresse doit être en **https** : Android refuse le http simple.
 
-Une personne crée le groupe et choisit le temps commun. Les autres le rejoignent avec le code à 6 caractères (bouton *Inviter*).
+Une personne crée le groupe et choisit le temps commun. Les autres le rejoignent avec le code à 6 caractères (bouton *Inviter*). Tout membre peut ensuite changer les règles du groupe (action `rules`) ; le serveur ajoute lui-même les colonnes de la plage horaire à une base existante.
 
 ## Compiler soi-même
 

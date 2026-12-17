@@ -14,10 +14,16 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 
-/** Choix des applis à bloquer. */
+/**
+ * Choix des applis d'une règle. Sans [EXTRA_RULE], crée une nouvelle règle avec les applis
+ * cochées puis ouvre son réglage.
+ */
 class AppsActivity : Activity() {
 
     private lateinit var store: Store
+    private var rule: AppRule? = null
+    /** Pour chaque appli, les noms des autres règles où elle se trouve déjà. */
+    private var elsewhere: Map<String, List<String>> = emptyMap()
     /** Même écran pour choisir les applis qu'un pomodoro laisse ouvertes. */
     private val pomo get() = intent.getBooleanExtra(EXTRA_POMO, false)
     private var all: List<Apps.Info> = emptyList()
@@ -30,14 +36,24 @@ class AppsActivity : Activity() {
         super.onCreate(savedInstanceState)
         store = Store(this)
         Ui.applyTheme(this)
-        selected += if (pomo) store.pomoAllowed else store.blocked
+        if (pomo) {
+            selected += store.pomoAllowed
+        } else {
+            rule = store.rule(intent.getStringExtra(EXTRA_RULE))
+            rule?.let { selected += it.apps }
+            elsewhere = store.rules.filter { it.id != rule?.id }
+                .flatMap { r -> r.apps.map { it to r.name } }
+                .groupBy({ it.first }, { it.second })
+        }
 
         val root = column().apply {
             setPadding(dp(22), dp(4), dp(22), dp(16))
         }
-        root.title(if (pomo) "Applis autorisées" else "Applis à bloquer")
+        root.title(if (pomo) "Applis autorisées" else rule?.let { "Applis : ${it.name}" } ?: "Nouvelle règle")
         if (pomo) root.text(tv("Pendant un pomodoro, tout est fermé sauf ces applis (et le téléphone et les SMS, si tu les as laissés).",
             "Pendant un pomodoro, tout est fermé sauf ces applications (et le téléphone et les SMS, si vous les avez laissés)."), 14f, Ui.MUTED, top = 4)
+        else if (rule == null) root.text(tv("Coche une appli pour lui donner sa propre limite, ou plusieurs pour qu'elles partagent la même.",
+            "Cochez une application pour lui donner sa propre limite, ou plusieurs pour qu'elles partagent la même."), 15f, Ui.MUTED, top = 6)
         count = root.text("", 15f, Ui.MUTED, top = 4)
         val search = root.field("Rechercher", top = 14)
 
@@ -51,9 +67,8 @@ class AppsActivity : Activity() {
         list.adapter = adapter
         root.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
             .apply { topMargin = dp(8) })
-        root.wideButton("Enregistrer", primary = true) {
-            if (pomo) store.pomoAllowed = selected.toSet() else store.blocked = selected.toSet()
-            finish()
+        root.wideButton(if (!pomo && rule == null) "Suivant" else "Enregistrer", primary = true) {
+            if (pomo) { store.pomoAllowed = selected.toSet(); finish() } else save()
         }
         // fitsSystemWindows sur la colonne écraserait son padding : on le met sur le conteneur.
         setContentView(android.widget.FrameLayout(this).apply {
@@ -83,6 +98,22 @@ class AppsActivity : Activity() {
         }.start()
     }
 
+    private fun save() {
+        val r = rule
+        if (r != null) {
+            r.apps = selected.toMutableSet()
+            store.saveRule(r)
+        } else if (selected.isNotEmpty()) {
+            val n = AppRule.blank()
+            n.apps = selected.toMutableSet()
+            n.name = if (selected.size == 1) Apps.label(this, selected.first())
+            else "Règle ${store.rules.size + 1}"
+            store.saveRule(n)
+            startActivity(android.content.Intent(this, RuleActivity::class.java).putExtra(EXTRA_RULE, n.id))
+        }
+        finish()
+    }
+
     private fun filter(q: String) {
         val needle = q.trim().lowercase()
         shown = if (needle.isEmpty()) all else all.filter { it.label.lowercase().contains(needle) }
@@ -104,6 +135,9 @@ class AppsActivity : Activity() {
             val app = shown[position]
             holder.icon.setImageDrawable(Apps.icon(this@AppsActivity, app.pkg))
             holder.name.text = app.label
+            val other = elsewhere[app.pkg]
+            holder.sub.text = if (other == null) "" else "Aussi dans : " + other.joinToString(", ")
+            holder.sub.visibility = if (other == null) View.GONE else View.VISIBLE
             holder.box.setOnCheckedChangeListener(null)
             holder.box.isChecked = app.pkg in selected
             holder.box.setOnCheckedChangeListener { _, checked ->
@@ -119,11 +153,16 @@ class AppsActivity : Activity() {
         val row: LinearLayout = row().apply { setPadding(0, dp(8), 0, dp(8)) }
         val icon = ImageView(this@AppsActivity)
         val name = TextView(this@AppsActivity).apply { textSize = 16f; setTextColor(Ui.INK); isSingleLine = true }
+        val sub = TextView(this@AppsActivity).apply { textSize = 13f; setTextColor(Ui.MUTED); isSingleLine = true }
         val box = CheckBox(this@AppsActivity)
 
         init {
             row.addView(icon, LinearLayout.LayoutParams(dp(36), dp(36)))
-            row.addView(name, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            val texts = LinearLayout(this@AppsActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(name); addView(sub)
+            }
+            row.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 .apply { leftMargin = dp(14) })
             row.addView(box)
             row.tag = this
@@ -131,6 +170,7 @@ class AppsActivity : Activity() {
     }
 
     companion object {
+        const val EXTRA_RULE = "rule"
         const val EXTRA_POMO = "pomo"
     }
 }

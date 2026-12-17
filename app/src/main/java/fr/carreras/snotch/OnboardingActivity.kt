@@ -102,9 +102,9 @@ class OnboardingActivity : Activity() {
             16f, Ui.MUTED, top = 10
         )
         val list = suggested ?: Apps.launchable(this)
-            .filter { it.pkg in Apps.SUGGESTED || it.pkg in store.blocked }
+            .filter { it.pkg in Apps.SUGGESTED || it.pkg in store.mainApps }
             .also { suggested = it }
-        val selected = store.blocked.toMutableSet()
+        val selected = store.mainApps.toMutableSet()
         if (list.isEmpty()) {
             col.text(
                 tv("Aucun réseau social connu n'est installé. Tu peux choisir dans toutes tes applis.",
@@ -122,7 +122,7 @@ class OnboardingActivity : Activity() {
                 isChecked = app.pkg in selected
                 setOnCheckedChangeListener { _, on ->
                     if (on) selected += app.pkg else selected -= app.pkg
-                    store.blocked = selected.toSet()
+                    store.mainApps = selected.toSet()
                 }
             }
             r.addView(box)
@@ -130,7 +130,9 @@ class OnboardingActivity : Activity() {
             col.addView(r)
         }
         col.wideButton(tv("Voir toutes mes applis", "Voir toutes mes applications"), top = 16) {
-            startActivity(Intent(this, AppsActivity::class.java))
+            store.mainApps = selected.toSet()
+            startActivity(Intent(this, AppsActivity::class.java)
+                .putExtra(AppsActivity.EXTRA_RULE, store.rules.firstOrNull()?.id))
         }
         nav(col, "Suivant") { screen = 2; render() }
     }

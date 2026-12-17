@@ -56,59 +56,71 @@ object Group {
         }
     }
 
-    /** Envoie mon temps du jour et récupère l'état du groupe. Silencieux en cas d'échec. */
+    /** Envoie mon temps du jour à chacun de mes groupes et récupère leur état. Silencieux en cas d'échec. */
     fun sync(ctx: Context, done: (() -> Unit)? = null) {
         val store = Store(ctx)
         if (!store.inGroup) { done?.invoke(); return }
         val app = ctx.applicationContext
         io.execute {
-            try {
-                val minutes = Usage.blockedToday(app, store, fresh = true) / 60_000
-                val body = JSONObject()
-                    .put("action", "report")
-                    .put("token", store.groupToken)
-                    .put("day", Store.today())
-                    .put("minutes", minutes)
-                val st = call(store.serverUrl, body)
-                st.put("day", Store.today())
-                store.groupStatus = st.toString()
-                store.lastSync = System.currentTimeMillis()
-                notifyNewEvents(app, store, st)
-            } catch (_: Exception) {
+            val minutes = runCatching { Usage.blockedToday(app, store, fresh = true) / 60_000 }.getOrDefault(0L)
+            val groups = store.groups
+            for (g in groups) {
+                try {
+                    val body = JSONObject()
+                        .put("action", "report")
+                        .put("token", g.token)
+                        .put("day", Store.today())
+                        .put("minutes", minutes)
+                    keep(app, store, g.token, call(store.serverUrl, body), named = groups.size > 1)
+                } catch (_: Exception) {
+                }
             }
+            store.lastSync = System.currentTimeMillis()
             done?.let { main.post(it) }
         }
     }
 
-    /** Prévient le groupe que j'ai forcé un blocage. */
+    /** Range l'état reçu du serveur pour ce groupe et signale les nouveaux événements. */
+    fun keep(ctx: Context, store: Store, token: String, st: JSONObject, named: Boolean) {
+        st.put("day", Store.today())
+        store.editGroup(token) { g ->
+            g.status = st.toString()
+            g.lastEvent = notifyNewEvents(ctx, store, st, g.lastEvent, if (named) g.name else null)
+        }
+    }
+
+    /** Prévient mes groupes que j'ai forcé un blocage. */
     fun snitch(ctx: Context, appLabel: String) {
         val store = Store(ctx)
         if (!store.inGroup) return
+        val tokens = store.groups.map { it.token }
         io.execute {
-            runCatching {
+            for (t in tokens) runCatching {
                 call(store.serverUrl, JSONObject()
                     .put("action", "snitch")
-                    .put("token", store.groupToken)
+                    .put("token", t)
                     .put("app", appLabel))
             }
         }
     }
 
-    private fun notifyNewEvents(ctx: Context, store: Store, st: JSONObject) {
-        val events = st.optJSONArray("events") ?: return
+    /** Notifie les événements plus récents que [seen]. Renvoie le plus récent. */
+    private fun notifyNewEvents(ctx: Context, store: Store, st: JSONObject, seen: Long, groupName: String?): Long {
+        val events = st.optJSONArray("events") ?: return seen
         val me = st.optString("me")
-        var newest = store.lastSeenEvent
-        val first = newest == 0L
+        var newest = seen
+        val first = seen == 0L
         for (i in 0 until events.length()) {
             val ev = events.getJSONObject(i)
             val at = ev.optLong("at")
-            if (at <= store.lastSeenEvent) continue
+            if (at <= seen) continue
             if (at > newest) newest = at
             // au premier passage on ne ressort pas tout l'historique
             if (first || ev.optString("member") == me) continue
-            if (store.groupNotifs) notify(ctx, at.toInt(), ev.optString("name") + " " + ev.optString("text"))
+            val text = ev.optString("name") + " " + ev.optString("text")
+            if (store.groupNotifs) notify(ctx, at.toInt(), if (groupName != null) "$groupName : $text" else text)
         }
-        store.lastSeenEvent = newest
+        return newest
     }
 
     private fun notify(ctx: Context, id: Int, text: String) {
