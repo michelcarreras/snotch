@@ -348,7 +348,7 @@ class MainActivity : Activity() {
         val b = Stats.build(this, col, stats, null) { render() }
         val skip = Stats.skipSet(this)
         val to = minOf(System.currentTimeMillis(), b.last())
-        val top = Usage.range(this, b.first(), to).filterKeys { it !in skip }
+        val top = Usage.range(this, b.first(), to).filterKeys { it !in skip }.filterValues { it >= 2 * 60_000L }
             .entries.sortedByDescending { it.value }
         col.label(if (stats.week) "Sur la semaine" else "Par appli", 24)
         if (top.isEmpty()) col.text("Rien à afficher pour l'instant.", 15f, Ui.MUTED, top = 8)
