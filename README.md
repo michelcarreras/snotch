@@ -42,18 +42,18 @@ La variante GitHub n'utilise pas le service d'accessibilité : installée par AP
 
 ## Mises à jour
 
-La variante GitHub vérifie toutes les 6 heures (et à chaque ouverture, au plus toutes les 30 minutes) le fichier `version.txt` de la release **latest**, qui contient le `versionCode` de `app/build.gradle.kts`. Si ce numéro est plus grand que celui de l'appli installée, elle télécharge l'APK et l'installe. La première mise à jour demande une confirmation ; les suivantes passent sans rien demander sur Android 12 et plus. Le dépôt doit être public pour que le téléchargement fonctionne.
+La variante GitHub vérifie toutes les 6 heures (et à chaque ouverture, au plus toutes les 30 minutes) le fichier `version.txt` de la release **latest**, qui contient le `versionCode` du build. Si ce numéro est plus grand que celui de l'appli installée, elle télécharge l'APK et l'installe. La première mise à jour demande une confirmation ; les suivantes passent sans rien demander sur Android 12 et plus. Le dépôt doit être public pour que le téléchargement fonctionne.
 
 La variante Play Store ne contient pas ce code : ni téléchargement d'APK, ni permission d'installer des applis. Google l'interdit.
 
 ## Publier une nouvelle version
 
-1. Dans `app/build.gradle.kts`, augmenter `versionCode` de 1 et changer `versionName` (par exemple `7` et `1.2.1`).
-2. Ajouter les notes de version dans `fastlane/metadata/android/fr-FR/changelogs/7.txt` (et `en-US`).
+1. Dans `app/build.gradle.kts`, changer `versionName`. Le `versionCode` n'est plus à toucher : la CI le calcule (100 + numéro d'exécution).
+2. Ajouter les notes de version dans `fastlane/metadata/android/fr-FR/changelogs/<versionCode>.txt` (et `en-US`), avec le numéro affiché dans le build.
 3. Pousser sur `main` : la release GitHub est mise à jour et les téléphones en variante GitHub se mettent à jour.
 4. Dans l'onglet *Actions* du dépôt, ouvrir le dernier build de `main` et télécharger `snotch-play-aab`. Dans la Play Console, créer une nouvelle version sur la piste voulue et y déposer le fichier `.aab`.
 
-Un push sans changement de `versionCode` reconstruit l'appli mais ne déclenche aucune mise à jour, et le Play Store refuse un `versionCode` déjà envoyé.
+Chaque build de `main` a un `versionCode` plus grand que le précédent, donc chaque push déclenche la mise à jour des téléphones en variante GitHub.
 
 ## Play Store
 
