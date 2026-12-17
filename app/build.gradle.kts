@@ -10,9 +10,10 @@ android {
         applicationId = "fr.carreras.snotch"
         minSdk = 26
         targetSdk = 36
-        // À augmenter à chaque version publiée (le Play Store refuse un versionCode déjà envoyé).
-        versionCode = 12
-        versionName = "1.3.1"
+        // Le Play Store refuse un versionCode déjà envoyé. La CI le fournit (VERSION_CODE =
+        // 100 + numéro d'exécution, donc toujours croissant) ; en local on garde 13.
+        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 13
+        versionName = "1.4.0"
     }
 
     signingConfigs {

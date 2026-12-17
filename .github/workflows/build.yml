@@ -50,6 +50,10 @@ jobs:
             echo "APK_KEYSTORE_PASSWORD=$APK_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
           fi
 
+      # Le versionCode ne peut plus être oublié : il croît à chaque exécution (toujours > 12).
+      - name: Code de version
+        run: echo "VERSION_CODE=$((100 + ${{ github.run_number }}))" >> "$GITHUB_ENV"
+
       # APK GitHub (release ci-dessous) et AAB pour le Play Store.
       - name: Compiler
         run: ./gradlew assembleGithubRelease bundlePlayRelease --stacktrace
@@ -59,7 +63,7 @@ jobs:
           cp app/build/outputs/apk/github/release/app-github-release.apk snotch.apk
           cp app/build/outputs/bundle/playRelease/app-play-release.aab snotch-play.aab
           # numéro de version lu par l'appli pour savoir s'il faut se mettre à jour
-          grep -oP '^\s*versionCode = \K\d+' app/build.gradle.kts > version.txt
+          echo "$VERSION_CODE" > version.txt
           echo "versionCode $(cat version.txt)"
 
       - uses: actions/upload-artifact@v7
