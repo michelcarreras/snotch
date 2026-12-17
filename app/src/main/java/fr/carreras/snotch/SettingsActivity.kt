@@ -108,6 +108,12 @@ class SettingsActivity : Activity() {
         choice(col, listOf("Minuit" to 0, "3 h" to 3, "4 h" to 4, "5 h" to 5, "6 h" to 6), store.dayStartHour, top = 8) {
             store.dayStartHour = it
         }
+
+        col.label("Bilan de la semaine")
+        toggle(col, "Bilan du dimanche soir", store.weeklyReport,
+            tv("Dimanche vers 19 h, une notification résume ta semaine : temps d'écran, évolution, appli la plus utilisée, craquages. Tout reste sur ton téléphone.",
+                "Dimanche vers 19 h, une notification résume votre semaine : temps d'écran, évolution, application la plus utilisée, craquages. Tout reste sur votre téléphone.")
+        ) { store.weeklyReport = it; WeeklyReport.schedule(this, force = true); if (it && !Notif.allowed(this)) Notif.ask(this) }
     }
 
     private fun groupe(col: LinearLayout) {

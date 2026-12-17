@@ -78,6 +78,22 @@ class Store(context: Context) {
     var notifAsked: Boolean
         get() = p.getBoolean("notif_asked", false)
         set(v) = p.edit().putBoolean("notif_asked", v).apply()
+    /** Bilan de la semaine en notification, le dimanche soir. */
+    var weeklyReport: Boolean
+        get() = p.getBoolean("weekly_report", true)
+        set(v) = p.edit().putBoolean("weekly_report", v).apply()
+    /** Jour (clé) du dernier bilan envoyé, pour ne pas l'envoyer deux fois. */
+    var lastReportDay: String
+        get() = p.getString("last_report", "")!!
+        set(v) = p.edit().putString("last_report", v).apply()
+    /** Historique par jour (JSON) : temps d'écran, craquages, jour tenu ou non. Voir [History]. */
+    var history: String
+        get() = p.getString("history", "{}")!!
+        set(v) = p.edit().putString("history", v).apply()
+    /** Premier jour suivi pour la série : on ne juge pas les jours d'avant l'installation. */
+    var historySince: Long
+        get() = p.getLong("history_since", 0)
+        set(v) = p.edit().putLong("history_since", v).apply()
     var groupNotifs: Boolean
         get() = p.getBoolean("group_notifs", true)
         set(v) = p.edit().putBoolean("group_notifs", v).apply()
@@ -212,6 +228,10 @@ class Store(context: Context) {
 
         fun today(): String = SimpleDateFormat("yyyy-MM-dd", Locale.FRANCE)
             .format(Date(System.currentTimeMillis() - resetHour * 3_600_000L))
+
+        /** Clé « aaaa-mm-jj » du jour qui commence à cet instant (début de journée, remise à zéro comprise). */
+        fun dayKey(start: Long): String = SimpleDateFormat("yyyy-MM-dd", Locale.FRANCE)
+            .format(Date(start + 6 * 3_600_000L - resetHour * 3_600_000L))
 
         fun startOfDay(): Long = Calendar.getInstance().apply {
             add(Calendar.HOUR_OF_DAY, -resetHour)
