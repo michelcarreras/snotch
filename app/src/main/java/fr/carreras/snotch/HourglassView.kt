@@ -49,9 +49,24 @@ class HourglassView(ctx: Context) : View(ctx) {
         textAlign = Paint.Align.CENTER; typeface = Ui.BODY_BOLD; letterSpacing = 0.1f
     }
 
-    /** Avancement de la session, de 0 (tout en haut) à 1 (tout en bas). */
-    fun progress(now: Long = System.currentTimeMillis()): Float =
-        if (!running) 0f else ((now - start).toFloat() / (end - start)).coerceIn(0f, 1f)
+    /**
+     * Avancement de la session, de 0 (tout en haut) à 1 (tout en bas), par crans :
+     * un cran par minute, au plus [MAX_STEPS] sur la durée totale (une session de 2 h tombe par crans de 4 min).
+     * Le sable glisse jusqu'au cran suivant en un instant, puis reste immobile.
+     */
+    fun progress(now: Long = System.currentTimeMillis()): Float {
+        if (!running) return 0f
+        val total = end - start
+        val steps = (total / 60_000L).toInt().coerceIn(1, MAX_STEPS)
+        val stepMs = total.toFloat() / steps
+        val elapsed = (now - start).coerceIn(0, total).toFloat()
+        val n = (elapsed / stepMs).toInt().coerceAtMost(steps)
+        if (n >= steps) return 1f
+        val glide = ((elapsed - n * stepMs) / GLIDE_MS).coerceIn(0f, 1f)
+        val ease = 1f - (1f - glide) * (1f - glide)
+        val from = if (n == 0) 0f else (n - 1f) / steps
+        return from + ease * (n.toFloat() / steps - from)
+    }
 
     override fun onMeasure(w: Int, h: Int) {
         val width = MeasureSpec.getSize(w)
@@ -115,6 +130,11 @@ class HourglassView(ctx: Context) : View(ctx) {
                 postInvalidateDelayed(50)
             }
         }
+    }
+
+    private companion object {
+        const val MAX_STEPS = 30
+        const val GLIDE_MS = 700f
     }
 
     private fun clock(sec: Long): String = "%02d:%02d".format(sec / 60, sec % 60)
