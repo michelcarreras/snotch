@@ -24,6 +24,8 @@ class AppsActivity : Activity() {
     private var rule: AppRule? = null
     /** Pour chaque appli, les noms des autres règles où elle se trouve déjà. */
     private var elsewhere: Map<String, List<String>> = emptyMap()
+    /** Même écran pour choisir les applis qu'un pomodoro laisse ouvertes. */
+    private val pomo get() = intent.getBooleanExtra(EXTRA_POMO, false)
     private var all: List<Apps.Info> = emptyList()
     private var shown: List<Apps.Info> = emptyList()
     private val selected = HashSet<String>()
@@ -34,17 +36,23 @@ class AppsActivity : Activity() {
         super.onCreate(savedInstanceState)
         store = Store(this)
         Ui.applyTheme(this)
-        rule = store.rule(intent.getStringExtra(EXTRA_RULE))
-        rule?.let { selected += it.apps }
-        elsewhere = store.rules.filter { it.id != rule?.id }
-            .flatMap { r -> r.apps.map { it to r.name } }
-            .groupBy({ it.first }, { it.second })
+        if (pomo) {
+            selected += store.pomoAllowed
+        } else {
+            rule = store.rule(intent.getStringExtra(EXTRA_RULE))
+            rule?.let { selected += it.apps }
+            elsewhere = store.rules.filter { it.id != rule?.id }
+                .flatMap { r -> r.apps.map { it to r.name } }
+                .groupBy({ it.first }, { it.second })
+        }
 
         val root = column().apply {
             setPadding(dp(22), dp(4), dp(22), dp(16))
         }
-        root.title(rule?.let { "Applis : ${it.name}" } ?: "Nouvelle règle")
-        if (rule == null) root.text(tv("Coche une appli pour lui donner sa propre limite, ou plusieurs pour qu'elles partagent la même.",
+        root.title(if (pomo) "Applis autorisées" else rule?.let { "Applis : ${it.name}" } ?: "Nouvelle règle")
+        if (pomo) root.text(tv("Pendant un pomodoro, tout est fermé sauf ces applis (et le téléphone et les SMS, si tu les as laissés).",
+            "Pendant un pomodoro, tout est fermé sauf ces applications (et le téléphone et les SMS, si vous les avez laissés)."), 14f, Ui.MUTED, top = 4)
+        else if (rule == null) root.text(tv("Coche une appli pour lui donner sa propre limite, ou plusieurs pour qu'elles partagent la même.",
             "Cochez une application pour lui donner sa propre limite, ou plusieurs pour qu'elles partagent la même."), 15f, Ui.MUTED, top = 6)
         count = root.text("", 15f, Ui.MUTED, top = 4)
         val search = root.field("Rechercher", top = 14)
@@ -59,7 +67,9 @@ class AppsActivity : Activity() {
         list.adapter = adapter
         root.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
             .apply { topMargin = dp(8) })
-        root.wideButton(if (rule == null) "Suivant" else "Enregistrer", primary = true) { save() }
+        root.wideButton(if (!pomo && rule == null) "Suivant" else "Enregistrer", primary = true) {
+            if (pomo) { store.pomoAllowed = selected.toSet(); finish() } else save()
+        }
         // fitsSystemWindows sur la colonne écraserait son padding : on le met sur le conteneur.
         setContentView(android.widget.FrameLayout(this).apply {
             setBackgroundColor(Ui.PAPER)
@@ -82,7 +92,7 @@ class AppsActivity : Activity() {
             val apps = Apps.launchable(this)
             runOnUiThread {
                 // les réseaux sociaux connus en premier, le reste par ordre alphabétique
-                all = apps.sortedBy { if (it.pkg in Apps.SUGGESTED || it.pkg in selected) 0 else 1 }
+                all = apps.sortedBy { if ((!pomo && it.pkg in Apps.SUGGESTED) || it.pkg in selected) 0 else 1 }
                 filter(search.text.toString())
             }
         }.start()
@@ -112,7 +122,7 @@ class AppsActivity : Activity() {
 
     private fun updateCount() {
         val n = selected.size
-        count.text = if (n == 0) "Aucune appli sélectionnée" else "$n appli${if (n > 1) "s" else ""} sélectionnée${if (n > 1) "s" else ""}"
+        count.text = if (n == 0) (if (pomo) "Aucune appli autorisée" else "Aucune appli sélectionnée") else "$n appli${if (n > 1) "s" else ""} sélectionnée${if (n > 1) "s" else ""}"
     }
 
     private inner class Adapter : BaseAdapter() {
@@ -161,5 +171,6 @@ class AppsActivity : Activity() {
 
     companion object {
         const val EXTRA_RULE = "rule"
+        const val EXTRA_POMO = "pomo"
     }
 }

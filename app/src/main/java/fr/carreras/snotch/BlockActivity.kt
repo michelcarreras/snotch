@@ -41,6 +41,7 @@ class BlockActivity : Activity() {
         val pkg = i.getStringExtra(EXTRA_PKG) ?: run { finish(); return }
         val reason = i.getStringExtra(EXTRA_REASON) ?: ""
         val label = Apps.label(this, pkg)
+        if (Pomodoro.blockReason(this, store, pkg) != null) { renderPomodoro(pkg, label); return }
 
         val col = column().apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -91,12 +92,53 @@ class BlockActivity : Activity() {
                 }.start()
             }
         }
-        // fitsSystemWindows sur la colonne écraserait son padding : on le met sur le conteneur.
+        show(col)
+    }
+
+    // fitsSystemWindows sur la colonne écraserait son padding : on le met sur le conteneur.
+    private fun show(col: LinearLayout) {
         setContentView(android.widget.FrameLayout(this).apply {
             setBackgroundColor(Ui.DARK)
             fitsSystemWindows = true
             addView(col, android.widget.FrameLayout.LayoutParams(-1, -1))
         })
+    }
+
+    /** Pendant un pomodoro : on ne sort qu'en l'arrêtant, après un avertissement. */
+    private fun renderPomodoro(pkg: String, label: String) {
+        val col = column().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(28), dp(24), dp(28), dp(32))
+        }
+        col.addView(ImageView(this).apply {
+            setImageDrawable(Apps.icon(this@BlockActivity, pkg))
+            alpha = 0.5f
+        }, LinearLayout.LayoutParams(dp(56), dp(56)))
+        col.text("Pas maintenant.", 48f, Ui.ACCENT, Ui.DISPLAY, 18)
+        col.text(tv("Tu es en plein pomodoro, $label peut attendre.", "Vous êtes en plein pomodoro, $label peut attendre."),
+            20f, Color.WHITE, Ui.BODY_BOLD, 8)
+        val left = ((store.pomoEnd - System.currentTimeMillis()) / 60_000L + 1).coerceAtLeast(1)
+        col.text("Encore $left min, jusqu'à ${Rules.clock(store.pomoEnd)}.", 16f, Color.parseColor("#B8B3A7"), top = 10)
+        col.wideButton("Retourner au pomodoro", primary = true, top = 40) {
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            finish()
+        }.minHeight = dp(54)
+        val stop = col.wideButton("Arrêter le pomodoro", top = 10) {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Arrêter le pomodoro ?")
+                .setMessage(tv("La session s'arrête, les notifications reviennent et tu pourras ouvrir $label. Le sablier repart de zéro.",
+                    "La session s'arrête, les notifications reviennent et vous pourrez ouvrir $label. Le sablier repart de zéro."))
+                .setPositiveButton("Arrêter quand même") { _, _ ->
+                    Pomodoro.stop(this, store)
+                    packageManager.getLaunchIntentForPackage(pkg)
+                        ?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    finish()
+                }
+                .setNegativeButton("Continuer à bosser", null)
+                .show()
+        }
+        whiteOutline(stop)
+        show(col)
     }
 
     private fun whiteOutline(b: android.widget.Button) {

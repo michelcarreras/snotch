@@ -32,6 +32,7 @@ class Watcher(private val ctx: Context) {
      */
     fun tick() {
         val now = System.currentTimeMillis()
+        Pomodoro.sync(ctx)
         val pkg = current
         if (pkg != null && now - lastRuleCheck > RULE_EVERY) {
             lastRuleCheck = now

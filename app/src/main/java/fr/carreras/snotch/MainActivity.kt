@@ -43,6 +43,7 @@ class MainActivity : Activity() {
             return
         }
         visible = true
+        Pomodoro.sync(this)
         Guard.start(this)
         render()
         if (System.currentTimeMillis() - store.lastUpdateCheck > 30 * 60_000) Updater.check(this, interactive = false)
@@ -124,36 +125,122 @@ class MainActivity : Activity() {
     }
 
     private fun focusTab(col: LinearLayout) {
-        val focus = Rules.focusActive(store)
         val now = System.currentTimeMillis()
-        val onBreak = !focus && now >= store.pomoEnd && now < store.pomoEnd + store.pomoBreakMin * 60_000L
+        val pomoOn = Pomodoro.active(store)
+        val focus = Rules.focusActive(store)
+        val breakEnd = store.pomoEnd + store.pomoBreakMin * 60_000L
+        val onBreak = !focus && store.pomoEnd != 0L && now >= store.pomoEnd && now < breakEnd
         val pomo = store.pomoFocusMin
+        val dnd = Pomodoro.dndGranted(this)
+
         col.text(
             when {
+                pomoOn && dnd -> tv("Notifications coupées et autres applis fermées jusqu'à ${Rules.clock(store.focusUntil)}.",
+                    "Notifications coupées et autres applications fermées jusqu'à ${Rules.clock(store.focusUntil)}.")
+                pomoOn -> tv("Autres applis fermées jusqu'à ${Rules.clock(store.focusUntil)}.",
+                    "Autres applications fermées jusqu'à ${Rules.clock(store.focusUntil)}.")
                 focus -> "Concentration jusqu'à ${Rules.clock(store.focusUntil)}"
-                onBreak -> "Pause jusqu'à ${Rules.clock(store.pomoEnd + store.pomoBreakMin * 60_000L)}. Tu as bien bossé."
-                    .let { tv(it, "Pause jusqu'à ${Rules.clock(store.pomoEnd + store.pomoBreakMin * 60_000L)}. Bon travail.") }
-                else -> tv("Bloque tes applis pendant un temps donné. $pomo minutes pour un pomodoro, 1 heure pour une séance longue.",
-                    "Bloquez vos applications pendant un temps donné. $pomo minutes pour un pomodoro, 1 heure pour une séance longue.")
+                onBreak -> tv("Pause jusqu'à ${Rules.clock(breakEnd)}. Tu as bien bossé.", "Pause jusqu'à ${Rules.clock(breakEnd)}. Bon travail.")
+                else -> tv("Un pomodoro coupe les notifications et ferme toutes les autres applis jusqu'à la fin.",
+                    "Un pomodoro coupe les notifications et ferme toutes les autres applications jusqu'à la fin.")
             },
             16f, if (focus) Ui.ACCENT else Ui.MUTED, top = 10
         )
-        if (store.blocked.isEmpty()) {
-            col.text(tv("Choisis d'abord les applis à bloquer dans l'onglet Mes applis.",
-                "Choisissez d'abord les applications à bloquer dans l'onglet Mes applications."), 15f, Ui.INK, top = 14)
+
+        val glass = HourglassView(this)
+        when {
+            focus -> {
+                val t0 = store.focusStart
+                glass.start = if (t0 in 1 until store.focusUntil) t0 else store.focusUntil - pomo * 60_000L
+                glass.end = store.focusUntil
+                glass.label = if (pomoOn) "Concentration" else "Session"
+            }
+            onBreak -> {
+                glass.start = store.pomoEnd; glass.end = breakEnd
+                glass.label = "Pause"; glass.sandColor = Ui.OK
+            }
+            else -> { glass.idleText = "%02d:00".format(pomo); glass.label = "Pomodoro" }
+        }
+        glass.onEnd = { Pomodoro.sync(this); if (!isFinishing && tab == 0) render() }
+        col.addView(glass, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+
+        if (pomoOn) {
+            col.wideButton("Arrêter le pomodoro", top = 16) {
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("Arrêter le pomodoro ?")
+                    .setMessage(tv("La session s'arrête, les notifications reviennent et le sablier repart de zéro.",
+                        "La session s'arrête, les notifications reviennent et le sablier repart de zéro."))
+                    .setPositiveButton("Arrêter quand même") { _, _ -> Pomodoro.stop(this, store); render() }
+                    .setNegativeButton("Continuer à bosser", null)
+                    .show()
+            }
             return
         }
         if (focus) {
-            col.wideButton("Arrêter", primary = true, top = 24) { store.focusUntil = 0; store.pomoEnd = 0; render() }
+            col.wideButton("Arrêter", primary = true, top = 16) { Pomodoro.stop(this, store); render() }
+            return
+        }
+
+        col.wideButton("Lancer un pomodoro de $pomo min", primary = true, top = 16) { askThenStart() }
+        stepperRow(col, "Concentration", "$pomo min") { store.pomoFocusMin += it * 5; render() }
+        stepperRow(col, "Pause", "${store.pomoBreakMin} min") { store.pomoBreakMin += it; render() }
+        col.addView(android.widget.Switch(this).apply {
+            text = "Téléphone et SMS restent ouverts"
+            textSize = 15f
+            setTextColor(Ui.INK)
+            isChecked = store.pomoCalls
+            setOnCheckedChangeListener { _, on -> store.pomoCalls = on }
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
+        col.wideButton("Applis autorisées (${store.pomoAllowed.size})", top = 10) {
+            startActivity(Intent(this, AppsActivity::class.java).putExtra(AppsActivity.EXTRA_POMO, true))
+        }
+        if (!dnd) {
+            col.text(tv("Pour couper aussi les notifications, autorise Snotch à régler Ne pas déranger.",
+                "Pour couper aussi les notifications, autorisez Snotch à régler Ne pas déranger."), 14f, Ui.MUTED, top = 14)
+            col.wideButton("Autoriser Ne pas déranger", top = 8) { Pomodoro.openDndSettings(this) }
+        }
+
+        col.label("Autres sessions")
+        if (store.blocked.isEmpty()) {
+            col.text(tv("Choisis d'abord les applis à bloquer dans l'onglet Mes applis.",
+                "Choisissez d'abord les applications à bloquer dans l'onglet Mes applications."), 15f, Ui.INK, top = 8)
         } else {
-            fun start(min: Int, pomodoro: Boolean = false) {
-                store.focusUntil = System.currentTimeMillis() + min * 60_000L
-                store.pomoEnd = if (pomodoro) store.focusUntil else 0
+            fun start(min: Int) {
+                store.focusStart = System.currentTimeMillis()
+                store.focusUntil = store.focusStart + min * 60_000L
+                store.pomoEnd = 0
                 render()
             }
-            col.wideButton("Pomodoro $pomo min", primary = true, top = 24) { start(pomo, true) }
+            col.text("Seules tes applis bloquées sont fermées, les notifications restent actives."
+                .let { tv(it, "Seules vos applications bloquées sont fermées, les notifications restent actives.") }, 14f, Ui.MUTED, top = 6)
             col.buttonRow("50 min" to { start(50) }, "1 h" to { start(60) }, "2 h" to { start(120) })
         }
+    }
+
+    /** Propose une fois d'autoriser Ne pas déranger avant le premier pomodoro. */
+    private fun askThenStart() {
+        if (Pomodoro.dndGranted(this) || store.dndAsked) { Pomodoro.start(this, store); render(); return }
+        store.dndAsked = true
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Couper les notifications ?")
+            .setMessage(tv("Pour couper les notifications pendant le pomodoro, Android demande d'autoriser Snotch à régler Ne pas déranger. Tu peux aussi lancer sans.",
+                "Pour couper les notifications pendant le pomodoro, Android demande d'autoriser Snotch à régler Ne pas déranger. Vous pouvez aussi lancer sans."))
+            .setPositiveButton("Autoriser") { _, _ -> Pomodoro.openDndSettings(this) }
+            .setNegativeButton("Lancer sans") { _, _ -> Pomodoro.start(this, store); render() }
+            .show()
+    }
+
+    /** Ligne « nom  −  valeur  + ». */
+    private fun stepperRow(col: LinearLayout, name: String, value: String, change: (Int) -> Unit) {
+        val r = row()
+        r.addView(TextView(this).apply { text = name; textSize = 15f; setTextColor(Ui.INK); typeface = Ui.BODY },
+            LinearLayout.LayoutParams(0, -2, 1f))
+        r.addView(button("−") { change(-1) }.apply { minWidth = dp(44); minimumWidth = dp(44) }, LinearLayout.LayoutParams(dp(48), dp(44)))
+        r.addView(TextView(this).apply {
+            text = value; textSize = 15f; setTextColor(Ui.INK); typeface = Ui.BODY_BOLD; gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(dp(72), -2))
+        r.addView(button("+") { change(1) }.apply { minWidth = dp(44); minimumWidth = dp(44) }, LinearLayout.LayoutParams(dp(48), dp(44)))
+        col.addView(r, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
     }
 
     private fun appsTab(col: LinearLayout) {
@@ -255,14 +342,17 @@ class MainActivity : Activity() {
         }
     }
 
+    private val stats = Stats.State()
+
     private fun timeTab(col: LinearLayout) {
-        val usage = Usage.today(this)
-        val skip = Apps.launchers(this) + packageName + "com.android.systemui"
-        val top = usage.filterKeys { it !in skip }.entries.sortedByDescending { it.value }
-        col.label("Aujourd'hui", 22)
-        col.text(Store.duration(top.sumOf { it.value }), 40f, Ui.INK, Ui.DISPLAY, 6)
+        val b = Stats.build(this, col, stats, null) { render() }
+        val skip = Stats.skipSet(this)
+        val to = minOf(System.currentTimeMillis(), b.last())
+        val top = Usage.range(this, b.first(), to).filterKeys { it !in skip }
+            .entries.sortedByDescending { it.value }
+        col.label(if (stats.week) "Sur la semaine" else "Par appli", 24)
         if (top.isEmpty()) col.text("Rien à afficher pour l'instant.", 15f, Ui.MUTED, top = 8)
-        top.forEach { (pkg, ms) -> appLine(col, pkg, Store.duration(ms)) }
+        top.forEach { (pkg, ms) -> appLine(col, pkg, Store.duration(ms)).setOnClickListener { Stats.open(this, pkg) } }
     }
 
     override fun onPause() {
@@ -296,7 +386,7 @@ class MainActivity : Activity() {
 
     private fun pkgUri(): Uri = Uri.parse("package:$packageName")
 
-    private fun appLine(col: LinearLayout, pkg: String, right: String) {
+    private fun appLine(col: LinearLayout, pkg: String, right: String): View {
         val r = row()
         r.setPadding(0, dp(10), 0, 0)
         val icon = ImageView(this).apply { setImageDrawable(Apps.icon(this@MainActivity, pkg)) }
@@ -312,5 +402,6 @@ class MainActivity : Activity() {
         }
         r.addView(t)
         col.addView(r)
+        return r
     }
 }
