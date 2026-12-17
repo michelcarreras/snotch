@@ -73,6 +73,11 @@ class Store(context: Context) {
         get() = p.getLong("last_sync", 0)
         set(v) = p.edit().putLong("last_sync", v).apply()
 
+    /** Vrai une fois l'autorisation des notifications demandée : on ne la redemande plus au lancement. */
+    var notifAsked: Boolean
+        get() = p.getBoolean("notif_asked", false)
+        set(v) = p.edit().putBoolean("notif_asked", v).apply()
+
     var lastUpdateCheck: Long
         get() = p.getLong("last_update_check", 0)
         set(v) = p.edit().putLong("last_update_check", v).apply()

@@ -1,11 +1,8 @@
 package fr.carreras.snotch
 
-import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.LinearLayout
@@ -27,6 +24,18 @@ class GroupActivity : Activity() {
         store = Store(this)
         render()
         if (store.inGroup) refresh()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Retour des réglages de notifications : la mention « alertes coupées » se met à jour.
+        if (store.inGroup) render()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        Notif.onResult(this, requestCode, grantResults)
+        if (store.inGroup && !isFinishing) render()
     }
 
     private fun render() {
@@ -98,9 +107,7 @@ class GroupActivity : Activity() {
             store.groupToken = r.getString("token")
             store.lastSeenEvent = 0
             // Alertes du groupe (« X a craqué ») : demandées ici, au moment où elles servent.
-            if (Build.VERSION.SDK_INT >= 33 &&
-                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            ) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+            Notif.ask(this)
             refresh()
         }
     }
@@ -154,6 +161,11 @@ class GroupActivity : Activity() {
                 r.addView(t)
                 col.addView(r)
             }
+        }
+
+        if (!Notif.allowed(this)) {
+            col.text("Les alertes du groupe sont coupées : tu ne sauras pas quand quelqu'un craque.", 15f, Ui.MUTED, top = 18)
+            col.wideButton("Activer les alertes", top = 8) { Notif.openSettings(this) }
         }
 
         col.label("Activité")

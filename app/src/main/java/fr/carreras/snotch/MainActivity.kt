@@ -1,11 +1,8 @@
 package fr.carreras.snotch
 
-import android.Manifest
 import android.app.Activity
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -29,11 +26,13 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         store = Store(this)
         tab = savedInstanceState?.getInt("tab") ?: 0
-        if ((Guard.NOTIFICATIONS_AT_START || store.inGroup) && Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-        }
+        // Une seule demande au lancement ; ensuite l'écran Groupe propose de les réactiver.
+        if ((Guard.NOTIFICATIONS_AT_START || store.inGroup) && !store.notifAsked) Notif.ask(this)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        Notif.onResult(this, requestCode, grantResults)
     }
 
     override fun onResume() {
