@@ -4,9 +4,6 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
-import android.provider.Telephony
-import android.telecom.TelecomManager
-import android.view.inputmethod.InputMethodManager
 
 /**
  * Le pomodoro : pendant la phase de concentration, plus aucune notification (Ne pas déranger)
@@ -36,23 +33,8 @@ object Pomodoro {
     }
 
     /** Applis qu'un pomodoro laisse ouvertes : accueil, système, claviers, Réglages, et téléphone/SMS si réglé ainsi. */
-    private fun allowed(ctx: Context, store: Store): Set<String> {
-        val s = mutableSetOf("android", "com.android.systemui", ctx.packageName)
-        s += Apps.launchers(ctx)
-        s += Apps.settings(ctx)
-        s += store.pomoAllowed
-        runCatching {
-            (ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
-                .enabledInputMethodList.forEach { s += it.packageName }
-        }
-        if (store.pomoCalls) {
-            s += listOf("com.android.phone", "com.android.server.telecom", "com.android.emergency")
-            runCatching { (ctx.getSystemService(Context.TELECOM_SERVICE) as TelecomManager).defaultDialerPackage }
-                .getOrNull()?.let { s += it }
-            runCatching { Telephony.Sms.getDefaultSmsPackage(ctx) }.getOrNull()?.let { s += it }
-        }
-        return s
-    }
+    private fun allowed(ctx: Context, store: Store): Set<String> =
+        Apps.essentials(ctx, calls = store.pomoCalls) + store.pomoAllowed
 
     /** null = autorisé. Sinon la phrase affichée sur l'écran de blocage. */
     fun blockReason(ctx: Context, store: Store, pkg: String): String? {

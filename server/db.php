@@ -60,3 +60,12 @@ try {
     // Les noms d'applis déjà enregistrés disparaissent de l'historique.
     $db->exec("UPDATE sn_events SET text = 'a craqué' WHERE text LIKE 'a craqué%'");
 }
+
+// 1.6 : chaque membre choisit les applis qui comptent dans le groupe (ses applis surveillées, tout
+// le téléphone ou une sélection). Les autres voient ce choix et les noms de ces applis, jamais le temps par appli.
+try {
+    $db->query('SELECT scope FROM sn_members LIMIT 1');
+} catch (Exception $e) {
+    $db->exec("ALTER TABLE sn_members ADD COLUMN scope VARCHAR(10) NOT NULL DEFAULT ''");
+    $db->exec("ALTER TABLE sn_members ADD COLUMN apps VARCHAR(2000) NOT NULL DEFAULT ''");
+}

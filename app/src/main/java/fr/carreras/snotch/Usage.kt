@@ -102,10 +102,5 @@ object Usage {
         return total
     }
 
-    fun blockedToday(ctx: Context, store: Store, fresh: Boolean = false): Long {
-        val t = today(ctx, fresh)
-        return store.blocked.sumOf { t[it] ?: 0L }
-    }
-
     private const val SCREEN_NON_INTERACTIVE = 16
 }

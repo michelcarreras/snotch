@@ -26,6 +26,8 @@ class AppsActivity : Activity() {
     private var elsewhere: Map<String, List<String>> = emptyMap()
     /** Même écran pour choisir les applis qu'un pomodoro laisse ouvertes. */
     private val pomo get() = intent.getBooleanExtra(EXTRA_POMO, false)
+    /** Et pour choisir les applis que je fais compter dans un groupe. */
+    private val group: GroupRef? by lazy { store.group(intent.getStringExtra(EXTRA_GROUP)) }
     private var all: List<Apps.Info> = emptyList()
     private var shown: List<Apps.Info> = emptyList()
     private val selected = HashSet<String>()
@@ -38,6 +40,9 @@ class AppsActivity : Activity() {
         Ui.applyTheme(this)
         if (pomo) {
             selected += store.pomoAllowed
+        } else if (group != null) {
+            val g = group!!
+            selected += if (g.scope == GroupRef.SCOPE_SOME) g.apps else store.blocked
         } else {
             rule = store.rule(intent.getStringExtra(EXTRA_RULE))
             rule?.let { selected += it.apps }
@@ -49,9 +54,11 @@ class AppsActivity : Activity() {
         val root = column().apply {
             setPadding(dp(22), dp(4), dp(22), dp(16))
         }
-        root.title(if (pomo) "Applis autorisées" else rule?.let { "Applis : ${it.name}" } ?: "Nouvelle règle")
+        root.title(if (pomo) "Applis autorisées" else group?.let { "Applis qui comptent : ${it.name}" } ?: rule?.let { "Applis : ${it.name}" } ?: "Nouvelle règle")
         if (pomo) root.text(tv("Pendant un pomodoro, tout est fermé sauf ces applis (et le téléphone et les SMS, si tu les as laissés).",
             "Pendant un pomodoro, tout est fermé sauf ces applications (et le téléphone et les SMS, si vous les avez laissés)."), 14f, Ui.MUTED, top = 4)
+        else if (group != null) root.text(tv("Ton temps sur ces applis compte dans le temps commun du groupe, et elles se ferment avec ses règles. Le groupe voit leurs noms.",
+            "Votre temps sur ces applications compte dans le temps commun du groupe, et elles se ferment avec ses règles. Le groupe voit leurs noms."), 14f, Ui.MUTED, top = 4)
         else if (rule == null) root.text(tv("Coche une appli pour lui donner sa propre limite, ou plusieurs pour qu'elles partagent la même.",
             "Cochez une application pour lui donner sa propre limite, ou plusieurs pour qu'elles partagent la même."), 15f, Ui.MUTED, top = 6)
         count = root.text("", 15f, Ui.MUTED, top = 4)
@@ -67,8 +74,12 @@ class AppsActivity : Activity() {
         list.adapter = adapter
         root.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
             .apply { topMargin = dp(8) })
-        root.wideButton(if (!pomo && rule == null) "Suivant" else "Enregistrer", primary = true) {
-            if (pomo) { store.pomoAllowed = selected.toSet(); finish() } else save()
+        root.wideButton(if (!pomo && group == null && rule == null) "Suivant" else "Enregistrer", primary = true) {
+            when {
+                pomo -> { store.pomoAllowed = selected.toSet(); finish() }
+                group != null -> saveGroup(group!!)
+                else -> save()
+            }
         }
         // fitsSystemWindows sur la colonne écraserait son padding : on le met sur le conteneur.
         setContentView(android.widget.FrameLayout(this).apply {
@@ -96,6 +107,17 @@ class AppsActivity : Activity() {
                 filter(search.text.toString())
             }
         }.start()
+    }
+
+    /** Le choix est gardé tout de suite ; l'envoi au groupe se fait en arrière-plan. */
+    private fun saveGroup(g: GroupRef) {
+        store.editGroup(g.token) { it.scope = GroupRef.SCOPE_SOME; it.apps = selected.toMutableSet() }
+        val app = applicationContext
+        Group.pushScope(app, g.token) { err ->
+            if (err != null) android.widget.Toast.makeText(app, app.tv("Choix gardé sur ton téléphone, mais pas encore envoyé au groupe : $err",
+                "Choix gardé sur votre téléphone, mais pas encore envoyé au groupe : $err"), android.widget.Toast.LENGTH_LONG).show()
+        }
+        finish()
     }
 
     private fun save() {
@@ -172,5 +194,6 @@ class AppsActivity : Activity() {
     companion object {
         const val EXTRA_RULE = "rule"
         const val EXTRA_POMO = "pomo"
+        const val EXTRA_GROUP = "group"
     }
 }

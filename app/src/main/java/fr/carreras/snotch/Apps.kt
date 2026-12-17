@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Drawable
 import android.provider.Settings
+import android.provider.Telephony
+import android.telecom.TelecomManager
+import android.view.inputmethod.InputMethodManager
 
 object Apps {
     class Info(val pkg: String, val label: String, val icon: Drawable?)
@@ -48,6 +51,27 @@ object Apps {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         return ctx.packageManager.queryIntentActivities(intent, 0)
             .map { it.activityInfo.packageName }.toSet()
+    }
+
+    /**
+     * Ce qui reste toujours ouvert quand on ferme « tout le téléphone » : accueil, système, Snotch,
+     * claviers, Réglages, et le téléphone et les SMS si [calls].
+     */
+    fun essentials(ctx: Context, calls: Boolean): Set<String> {
+        val s = mutableSetOf("android", "com.android.systemui", ctx.packageName)
+        s += launchers(ctx)
+        s += settings(ctx)
+        runCatching {
+            (ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+                .enabledInputMethodList.forEach { s += it.packageName }
+        }
+        if (calls) {
+            s += listOf("com.android.phone", "com.android.server.telecom", "com.android.emergency")
+            runCatching { (ctx.getSystemService(Context.TELECOM_SERVICE) as TelecomManager).defaultDialerPackage }
+                .getOrNull()?.let { s += it }
+            runCatching { Telephony.Sms.getDefaultSmsPackage(ctx) }.getOrNull()?.let { s += it }
+        }
+        return s
     }
 
     /** Suggestions par défaut : les réseaux qui mangent le plus de temps, s'ils sont installés. */
