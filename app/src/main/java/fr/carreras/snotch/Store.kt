@@ -81,10 +81,6 @@ class Store(context: Context) {
     var groupNotifs: Boolean
         get() = p.getBoolean("group_notifs", true)
         set(v) = p.edit().putBoolean("group_notifs", v).apply()
-    /** Le groupe voit le nom de l'appli (sinon seulement « a craqué »). */
-    var shareAppName: Boolean
-        get() = p.getBoolean("share_app", true)
-        set(v) = p.edit().putBoolean("share_app", v).apply()
 
     // --- règles (une appli seule ou plusieurs applis ensemble) ---
     /**

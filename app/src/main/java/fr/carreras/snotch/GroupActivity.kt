@@ -97,7 +97,9 @@ class GroupActivity : Activity() {
         }
 
         col.label(if (groups.isEmpty()) "Rejoindre un groupe" else "Rejoindre un autre groupe")
-        val code = col.field("Code à 6 caractères")
+        col.text(tv("Demande un code d'invitation à un membre du groupe. Il reste valable 48 h.",
+            "Demandez un code d'invitation à un membre du groupe. Il reste valable 48 h."), 14f, Ui.MUTED, top = 6)
+        val code = col.field("Code d'invitation (6 caractères)")
         col.wideButton("Rejoindre") {
             if (!saveIdentity(name.text.toString())) return@wideButton
             val c = code.text.toString().trim().uppercase()
@@ -120,15 +122,15 @@ class GroupActivity : Activity() {
             .setMessage(
                 tv(
                     "Snotch enverra au serveur de Snotch :\n\n" +
-                        "• ton prénom, et le nom du groupe et le temps commun si tu le crées ;\n" +
-                        "• le nombre de minutes passées chaque jour sur tes applis bloquées ;\n" +
-                        "• quand tu forces un blocage : le nom de l'appli, ou seulement le fait que tu as craqué (réglable dans les Paramètres).\n\n" +
+                        "• ton prénom, et le nom du groupe et ses règles si tu le crées ou les modifies ;\n" +
+                        "• chaque jour, ton temps total sur tes applis surveillées et le nombre de fois où tu as forcé un blocage.\n\n" +
+                        "Jamais le nom ni le temps d'une appli en particulier.\n\n" +
                         "L'envoi continue en arrière-plan tant que tu restes dans le groupe. " +
                         "Les autres membres et l'éditeur de Snotch qui héberge le serveur voient ces informations.",
                     "Snotch enverra au serveur de Snotch :\n\n" +
-                        "• votre prénom, et le nom du groupe et le temps commun si vous le créez ;\n" +
-                        "• le nombre de minutes passées chaque jour sur vos applications bloquées ;\n" +
-                        "• quand vous forcez un blocage : le nom de l'application, ou seulement le fait que vous avez craqué (réglable dans les Paramètres).\n\n" +
+                        "• votre prénom, et le nom du groupe et ses règles si vous le créez ou les modifiez ;\n" +
+                        "• chaque jour, votre temps total sur vos applications surveillées et le nombre de fois où vous avez forcé un blocage.\n\n" +
+                        "Jamais le nom ni le temps d'une application en particulier.\n\n" +
                         "L'envoi continue en arrière-plan tant que vous restez dans le groupe. " +
                         "Les autres membres et l'éditeur de Snotch qui héberge le serveur voient ces informations."
                 )
@@ -147,6 +149,13 @@ class GroupActivity : Activity() {
             val t = r.getString("token")
             r.remove("token")
             r.put("day", Store.today())
+            val joined = r.optJSONObject("group")?.optString("code")
+            if (store.groups.any { it.code == joined }) {
+                // Déjà membre : on retire aussitôt le doublon créé sur le serveur.
+                Group.async(store.serverUrl, JSONObject().put("action", "leave").put("token", t)) { _, _ -> }
+                toast(tv("Tu es déjà dans ce groupe.", "Vous êtes déjà dans ce groupe."))
+                return@async
+            }
             store.addGroup(GroupRef(t, r.toString(), 0))
             token = t
             // Alertes du groupe (« X a craqué ») : demandées ici, au moment où elles servent.
@@ -196,8 +205,6 @@ class GroupActivity : Activity() {
             leaveButton(col, ref)
             return
         }
-        val code = g.optString("code")
-        col.text("Code : $code", 16f, Ui.MUTED, Ui.BODY_BOLD, 4).apply { letterSpacing = 0.05f }
 
         val limit = g.optInt("limit_min")
         val members = st.optJSONArray("members")
@@ -222,6 +229,8 @@ class GroupActivity : Activity() {
             render()
         }
 
+        inviteSection(col, ref)
+
         col.label("Membres")
         if (members != null) {
             val me = st.optString("me")
@@ -235,7 +244,9 @@ class GroupActivity : Activity() {
                 }
                 r.addView(n, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                 val t = TextView(this).apply {
-                    text = "${m.optInt("minutes")} min"; textSize = 16f; setTextColor(Ui.MUTED)
+                    val n = m.optInt("craved")
+                    text = "${m.optInt("minutes")} min" + if (n > 0) " · $n craquage${if (n > 1) "s" else ""}" else ""
+                    textSize = 16f; setTextColor(Ui.MUTED)
                     gravity = Gravity.END; fontFeatureSettings = "tnum"
                 }
                 r.addView(t)
@@ -264,11 +275,7 @@ class GroupActivity : Activity() {
         }
 
         col.rule(26)
-        col.buttonRow(
-            "Inviter" to { share(code) },
-            "Actualiser" to { refresh() },
-            top = 16
-        )
+        col.wideButton("Actualiser", top = 16) { refresh() }
         leaveButton(col, ref)
     }
 
@@ -345,8 +352,44 @@ class GroupActivity : Activity() {
         if (!isFinishing && !isDestroyed) render()
     }
 
-    private fun share(code: String) {
-        val text = tv("Rejoins mon groupe sur Snotch. Code : $code", "Rejoignez mon groupe sur Snotch. Code : $code")
+    /**
+     * Code d'invitation : seule façon d'entrer dans le groupe. Valable 48 h ; tout membre peut en
+     * créer un nouveau, qui remplace l'ancien.
+     */
+    private fun inviteSection(col: LinearLayout, ref: GroupRef) {
+        col.label("Inviter quelqu'un")
+        val until = ref.inviteUntil
+        if (ref.invite.isNotEmpty() && until > System.currentTimeMillis()) {
+            col.text(ref.invite, 32f, Ui.INK, Ui.DISPLAY, 6).apply { letterSpacing = 0.12f }
+            col.text("Valable jusqu'au ${untilText(until)}. Un nouveau code remplace celui-ci.", 14f, Ui.MUTED, top = 2)
+            col.buttonRow(
+                "Partager" to { share(ref.invite, until) },
+                "Nouveau code" to { newInvite(ref) },
+                top = 10
+            )
+        } else {
+            col.text(tv("Pour faire entrer quelqu'un, crée un code. Il reste valable 48 h.",
+                "Pour faire entrer quelqu'un, créez un code. Il reste valable 48 h."), 14f, Ui.MUTED, top = 6)
+            col.wideButton("Créer un code d'invitation", top = 10) { newInvite(ref) }
+        }
+    }
+
+    private fun untilText(ms: Long) = SimpleDateFormat("EEEE d MMMM 'à' HH:mm", Locale.FRANCE).format(Date(ms))
+
+    private fun newInvite(ref: GroupRef) {
+        if (busy) return
+        busy = true
+        Group.async(store.serverUrl, JSONObject().put("action", "invite").put("token", ref.token).put("day", Store.today())) { r, err ->
+            busy = false
+            if (r == null) { toast("Échec : $err"); return@async }
+            Group.keep(this, store, ref.token, r, named = false)
+            if (!isFinishing && !isDestroyed) render()
+        }
+    }
+
+    private fun share(code: String, until: Long) {
+        val text = tv("Rejoins mon groupe sur Snotch. Code : $code (valable jusqu'au ${untilText(until)}).",
+            "Rejoignez mon groupe sur Snotch. Code : $code (valable jusqu'au ${untilText(until)}).")
         startActivity(Intent.createChooser(
             Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text),
             "Inviter"

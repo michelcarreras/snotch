@@ -100,6 +100,10 @@ class GroupRef(val token: String, var status: String, var lastEvent: Long) {
         g?.optInt("sched_end", 7 * 60) ?: (7 * 60),
         g?.optInt("sched_days", 0b1111111) ?: 0b1111111,
     )
+    /** Code d'invitation en cours, vide s'il n'y en a pas ou s'il a expiré. */
+    val invite: String get() = g?.optString("invite") ?: ""
+    /** Fin de validité du code d'invitation, en millisecondes. */
+    val inviteUntil: Long get() = (g?.optLong("invite_until") ?: 0L) * 1000
     val memberCount: Int get() = st?.optJSONArray("members")?.length() ?: 0
 
     /** Minutes utilisées aujourd'hui par les autres membres (0 si l'état date d'un autre jour). */

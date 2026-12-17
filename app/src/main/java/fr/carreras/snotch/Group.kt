@@ -62,7 +62,9 @@ object Group {
         if (!store.inGroup) { done?.invoke(); return }
         val app = ctx.applicationContext
         io.execute {
+            // Seulement le total du jour et le nombre de craquages : jamais le détail par appli.
             val minutes = runCatching { Usage.blockedToday(app, store, fresh = true) / 60_000 }.getOrDefault(0L)
+            val craved = store.cravedToday
             val groups = store.groups
             for (g in groups) {
                 try {
@@ -71,6 +73,7 @@ object Group {
                         .put("token", g.token)
                         .put("day", Store.today())
                         .put("minutes", minutes)
+                        .put("craved", craved)
                     keep(app, store, g.token, call(store.serverUrl, body), named = groups.size > 1)
                 } catch (_: Exception) {
                 }
@@ -89,8 +92,8 @@ object Group {
         }
     }
 
-    /** Prévient mes groupes que j'ai forcé un blocage. */
-    fun snitch(ctx: Context, appLabel: String) {
+    /** Prévient mes groupes que j'ai forcé un blocage, sans dire sur quelle appli. */
+    fun snitch(ctx: Context) {
         val store = Store(ctx)
         if (!store.inGroup) return
         val tokens = store.groups.map { it.token }
@@ -98,8 +101,7 @@ object Group {
             for (t in tokens) runCatching {
                 call(store.serverUrl, JSONObject()
                     .put("action", "snitch")
-                    .put("token", t)
-                    .put("app", appLabel))
+                    .put("token", t))
             }
         }
     }

@@ -153,7 +153,8 @@ class BlockActivity : Activity() {
     private fun openAnyway(pkg: String, label: String) {
         store.setPass(pkg, System.currentTimeMillis() + store.bypassMin * 60_000L)
         store.cravedToday = store.cravedToday + 1
-        Group.snitch(this, if (store.shareAppName) label else "une appli")
+        Group.snitch(this)
+        Group.sync(this)
         val launch = packageManager.getLaunchIntentForPackage(pkg)
         if (launch != null) startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         finish()

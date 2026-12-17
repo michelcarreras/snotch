@@ -66,10 +66,8 @@ class SettingsActivity : Activity() {
         toggle(col, "Notifications du groupe", store.groupNotifs,
             "Une notification quand quelqu'un du groupe craque."
         ) { store.groupNotifs = it }
-        col.text(tv("Ce que les autres voient quand tu craques", "Ce que les autres voient quand vous craquez"), 14f, Ui.INK, Ui.BODY_BOLD, 16)
-        choice(col, listOf("Nom de l'appli" to 1, "Seulement « a craqué »" to 0), if (store.shareAppName) 1 else 0, top = 8) {
-            store.shareAppName = it == 1
-        }
+        col.text(tv("Le groupe voit ton temps total et combien de fois tu as craqué, jamais le nom des applis.",
+            "Le groupe voit votre temps total et combien de fois vous avez craqué, jamais le nom des applications."), 14f, Ui.MUTED, top = 10)
 
         // --- affichage ---
         col.label("Affichage")
