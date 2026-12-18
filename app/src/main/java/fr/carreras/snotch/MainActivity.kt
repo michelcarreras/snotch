@@ -29,7 +29,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = Store(this)
-        tab = savedInstanceState?.getInt("tab") ?: intent.getIntExtra(EXTRA_TAB, TAB_FOCUS)
+        tab = savedInstanceState?.getInt("tab") ?: intent.getIntExtra(EXTRA_TAB, store.lastTab)
         if (intent.getBooleanExtra(EXTRA_WEEK, false)) stats.week = true
         // Avant l'accueil, c'est lui qui demande les autorisations, notifications comprises.
         // Qui a déjà donné l'accès aux données d'usage avait déjà installé l'appli : pas d'accueil.
@@ -46,7 +46,7 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.hasExtra(EXTRA_TAB)) tab = intent.getIntExtra(EXTRA_TAB, TAB_FOCUS)
+        if (intent.hasExtra(EXTRA_TAB)) tab = intent.getIntExtra(EXTRA_TAB, store.lastTab)
         if (intent.getBooleanExtra(EXTRA_WEEK, false)) stats.week = true
     }
 
@@ -108,6 +108,7 @@ class MainActivity : Activity() {
 
     private fun render() {
         Ui.applyTheme(this)
+        store.lastTab = tab
         val col = page(back = false, bottom = tabBar())
         header(col, tabs[tab].first)
         setup(col)

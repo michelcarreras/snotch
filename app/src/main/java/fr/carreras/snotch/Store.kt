@@ -20,6 +20,11 @@ class Store(context: Context) {
         get() = p.getBoolean("formal", false)
         set(v) = p.edit().putBoolean("formal", v).apply()
     /** L'accueil du premier lancement a été fait (ou passé). */
+    /** Dernier onglet ouvert de l'écran principal (0 = Mes applis, au premier lancement). */
+    var lastTab: Int
+        get() = p.getInt("lastTab", 0)
+        set(v) = p.edit().putInt("lastTab", v).apply()
+
     var onboarded: Boolean
         get() = p.getBoolean("onboarded", false)
         set(v) = p.edit().putBoolean("onboarded", v).apply()
