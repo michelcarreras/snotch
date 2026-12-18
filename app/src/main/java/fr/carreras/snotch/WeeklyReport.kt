@@ -92,7 +92,7 @@ object WeeklyReport {
         val open = PendingIntent.getActivity(
             ctx, 8,
             Intent(ctx, MainActivity::class.java)
-                .putExtra(MainActivity.EXTRA_TAB, 3).putExtra(MainActivity.EXTRA_WEEK, true),
+                .putExtra(MainActivity.EXTRA_TAB, MainActivity.TAB_TIME).putExtra(MainActivity.EXTRA_WEEK, true),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val icon = ctx.resources.getIdentifier("ic_notif", "drawable", ctx.packageName)
