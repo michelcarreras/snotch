@@ -138,7 +138,7 @@ class Store(context: Context) {
 
     fun deleteRule(id: String) = synchronized(LOCK) { rules = rules.filter { it.id != id } }
 
-    /** Toutes les applis surveillées, toutes règles confondues. */
+    /** Les applis cochées dans les règles, toutes règles confondues (sans les règles « tout le téléphone »). */
     val blocked: Set<String>
         // Les Réglages sont écartés même s'ils avaient été cochés avec une ancienne version.
         get() = rules.flatMap { it.apps }.toSet() - Apps.settings(app)
@@ -173,6 +173,13 @@ class Store(context: Context) {
     var cravedToday: Int
         get() = if (p.getString("craved_day", "") == today()) p.getInt("craved", 0) else 0
         set(v) = p.edit().putString("craved_day", today()).putInt("craved", v).apply()
+
+    /** Craquages du jour sur des applis qui comptent dans ce groupe : c'est ce nombre que le groupe voit. */
+    fun groupCraved(token: String): Int =
+        if (p.getString("gcraved_day_$token", "") == today()) p.getInt("gcraved_$token", 0) else 0
+
+    fun addGroupCraved(token: String) =
+        p.edit().putString("gcraved_day_$token", today()).putInt("gcraved_$token", groupCraved(token) + 1).apply()
 
     // --- groupe ---
     /** Serveur des groupes, hébergé par l'éditeur : l'utilisateur ne le saisit plus. */

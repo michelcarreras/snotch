@@ -218,7 +218,7 @@ class MainActivity : Activity() {
         }
 
         col.label("Autres sessions")
-        if (store.blocked.isEmpty()) {
+        if (store.rules.none { it.hasApps }) {
             col.text(tv("Choisis d'abord les applis à bloquer dans l'onglet Mes applis.",
                 "Choisissez d'abord les applications à bloquer dans l'onglet Mes applications."), 15f, Ui.INK, top = 8)
         } else {
@@ -264,7 +264,7 @@ class MainActivity : Activity() {
         val rules = store.rules
         val b = Rules.tightest(this, store, fresh = true)
         // Sans règle perso, un groupe qui compte tout le téléphone ou une sélection donne quand même un temps.
-        val none = store.blocked.isEmpty() && b == null
+        val none = store.rules.none { it.hasApps } && b == null
         val focus = Rules.focusActive(store)
         val status = when {
             none -> tv("Crée une règle pour choisir les applis à surveiller.", "Créez une règle pour choisir les applications à surveiller.")
@@ -311,7 +311,7 @@ class MainActivity : Activity() {
         head.addView(TextView(this).apply { text = "Modifier"; textSize = 14f; setTextColor(Ui.ACCENT) })
         box.addView(head)
 
-        val used = r.apps.sumOf { usage[it] ?: 0L }
+        val used = Rules.ruleUsedMs(this, r, usage)
         box.text(when {
             !r.hasLimit -> "Sans limite par jour"
             r.limitMin == 0 -> "Bloquée toute la journée"
@@ -319,9 +319,20 @@ class MainActivity : Activity() {
         }, 18f, Ui.INK, Ui.BODY_BOLD, 4)
         if (r.schedOn) box.text("Plage bloquée ${r.schedule.describe()}", 14f, Ui.MUTED, top = 2)
         if (r.hasLimit && r.limitMin > 0) box.bar(used.toFloat() / (r.limitMin * 60_000L), 6)
-        if (r.apps.isEmpty()) box.text("Aucune appli.", 14f, Ui.MUTED, top = 4)
-        r.apps.sortedByDescending { usage[it] ?: 0L }.forEach { pkg ->
-            appLine(box, pkg, Store.duration(usage[pkg] ?: 0L))
+        if (r.hasApps && !r.hasLimit && !r.schedOn) {
+            box.text("Ni limite ni plage : cette règle ne ferme rien, sauf pendant une session de concentration.", 14f, Ui.MUTED, top = 4)
+        }
+        if (r.allPhone) {
+            box.text("Tout le téléphone, sauf appels et SMS", 14f, Ui.MUTED, top = 4)
+            // Les trois applis qui pèsent le plus aujourd'hui, pour voir où part le temps.
+            val covers = Rules.ruleCovers(this, r)
+            usage.entries.filter { covers(it.key) && it.value >= 60_000L }.sortedByDescending { it.value }.take(3)
+                .forEach { (pkg, ms) -> appLine(box, pkg, Store.duration(ms)) }
+        } else {
+            if (r.apps.isEmpty()) box.text("Aucune appli.", 14f, Ui.MUTED, top = 4)
+            r.apps.sortedByDescending { usage[it] ?: 0L }.forEach { pkg ->
+                appLine(box, pkg, Store.duration(usage[pkg] ?: 0L))
+            }
         }
         col.addCard(box)
     }

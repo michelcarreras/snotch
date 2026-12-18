@@ -79,7 +79,14 @@ class BlockActivity : Activity() {
             whiteOutline(force)
             force.setOnClickListener {
                 force.isEnabled = false
-                val warn = if (store.inGroup) tv(" Ton groupe sera prévenu.", " Votre groupe sera prévenu.") else ""
+                // Seuls les groupes qui ferment cette appli maintenant sont prévenus.
+                val told = Rules.groupsBlocking(this, store, pkg)
+                val warn = when {
+                    told.isEmpty() -> ""
+                    told.size == 1 && store.groups.size == 1 -> tv(" Ton groupe sera prévenu.", " Votre groupe sera prévenu.")
+                    told.size == 1 -> " Le groupe ${told[0].name} sera prévenu."
+                    else -> tv(" Tes groupes seront prévenus.", " Vos groupes seront prévenus.")
+                }
                 timer = object : CountDownTimer(WAIT_MS, 1000) {
                     override fun onTick(left: Long) {
                         force.text = tv("Patiente", "Patientez") + " ${(left + 999) / 1000} s…$warn"
@@ -154,7 +161,7 @@ class BlockActivity : Activity() {
         store.setPass(pkg, System.currentTimeMillis() + store.bypassMin * 60_000L)
         store.cravedToday = store.cravedToday + 1
         History.noteCraving(this)
-        Group.snitch(this)
+        Group.snitch(this, pkg)
         Group.sync(this)
         val launch = packageManager.getLaunchIntentForPackage(pkg)
         if (launch != null) startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

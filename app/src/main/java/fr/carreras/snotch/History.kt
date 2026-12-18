@@ -17,11 +17,11 @@ object History {
     private const val EVERY = 10 * 60_000L
     private var lastUpdate = 0L
 
-    private fun over(r: AppRule, usage: Map<String, Long>) =
-        r.apps.sumOf { usage[it] ?: 0L } > r.limitMin * 60_000L
+    private fun over(ctx: Context, r: AppRule, usage: Map<String, Long>) =
+        Rules.ruleUsedMs(ctx, r, usage) > r.limitMin * 60_000L
 
     /** Règles perso qui ont une limite : ce sont elles qui font la série. */
-    private fun limited(store: Store) = store.rules.filter { it.hasLimit && it.apps.isNotEmpty() }
+    private fun limited(store: Store) = store.rules.filter { it.hasLimit && it.hasApps }
 
     /** Remet à jour les 7 derniers jours (au plus toutes les 10 min, sauf [force]). */
     @Synchronized
@@ -45,7 +45,7 @@ object History {
             d.put("t", usage.entries.sumOf { (p, ms) -> if (p in skip) 0L else ms })
             if (past) {
                 d.put("f", 1)
-                if (rules.isNotEmpty() && b[i] >= store.historySince) d.put("h", if (rules.none { over(it, usage) }) 1 else 0)
+                if (rules.isNotEmpty() && b[i] >= store.historySince) d.put("h", if (rules.none { over(ctx, it, usage) }) 1 else 0)
             }
             h.put(key, d)
         }
@@ -92,7 +92,7 @@ object History {
         if (rules.isEmpty() || !Usage.hasPermission(ctx)) return null
         update(ctx)
         val usage = Usage.today(ctx)
-        if (rules.any { over(it, usage) }) return 0
+        if (rules.any { over(ctx, it, usage) }) return 0
         val h = JSONObject(store.history)
         val c = java.util.Calendar.getInstance().apply { timeInMillis = Store.startOfDay() }
         var n = 1

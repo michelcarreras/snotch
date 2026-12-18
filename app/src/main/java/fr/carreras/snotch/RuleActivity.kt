@@ -76,10 +76,18 @@ class RuleActivity : Activity() {
         col.label("Nom", 10)
         nameField = col.field("Ex. Réseaux sociaux", name, top = 8)
 
-        col.label(if (r.apps.size > 1) "${r.apps.size} applis" else "Appli")
-        if (r.apps.isEmpty()) col.text("Aucune appli dans cette règle.", 15f, Ui.MUTED, top = 8)
         val usage = Usage.today(this)
-        r.apps.sortedBy { Apps.label(this, it).lowercase() }.forEach { pkg ->
+        if (r.allPhone) {
+            col.label("Tout le téléphone")
+            col.text(tv("Toutes tes applis comptent et se ferment ensemble. Restent toujours ouverts : le téléphone, les SMS, les Réglages, le clavier et l'écran d'accueil.",
+                "Toutes vos applications comptent et se ferment ensemble. Restent toujours ouverts : le téléphone, les SMS, les Réglages, le clavier et l'écran d'accueil."),
+                14f, Ui.MUTED, top = 6)
+            col.text("Aujourd'hui : ${Store.duration(Rules.ruleUsedMs(this, r, usage))}", 16f, Ui.INK, Ui.BODY_BOLD, 10)
+        } else {
+            col.label(if (r.apps.size > 1) "${r.apps.size} applis" else "Appli")
+            if (r.apps.isEmpty()) col.text("Aucune appli dans cette règle.", 15f, Ui.MUTED, top = 8)
+        }
+        (if (r.allPhone) emptyList() else r.apps.sortedBy { Apps.label(this, it).lowercase() }).forEach { pkg ->
             val line = row().apply { setPadding(0, dp(10), 0, 0) }
             line.addView(ImageView(this).apply { setImageDrawable(Apps.icon(this@RuleActivity, pkg)) },
                 LinearLayout.LayoutParams(dp(28), dp(28)))
@@ -99,17 +107,27 @@ class RuleActivity : Activity() {
 
         col.label("Temps autorisé par jour")
         col.text(
-            if (r.apps.size > 1) "Cumulé sur les applis de cette règle. À zéro, elles restent fermées toute la journée."
-            else "À zéro, l'appli reste fermée toute la journée.",
+            when {
+                r.allPhone -> "Cumulé sur tout le téléphone. À zéro, tout reste fermé la journée, sauf le téléphone et les SMS."
+                r.apps.size > 1 -> "Cumulé sur les applis de cette règle. À zéro, elles restent fermées toute la journée."
+                else -> "À zéro, l'appli reste fermée toute la journée."
+            },
             14f, Ui.MUTED, top = 6
         )
         limitEditor(col, limit, allowNone = true) { v -> limit = v }
 
         col.label("Plage bloquée")
-        col.text("Pendant ce créneau, ces applis sont fermées quel que soit le temps restant.", 14f, Ui.MUTED, top = 6)
+        col.text(if (r.allPhone) "Pendant ce créneau, tout le téléphone est fermé (sauf appels et SMS), quel que soit le temps restant."
+            else "Pendant ce créneau, ces applis sont fermées quel que soit le temps restant.", 14f, Ui.MUTED, top = 6)
         scheduleEditor(col, sched) { s -> sched = s }
 
-        if (store.inGroup) {
+        // Le rappel n'a de sens que si un groupe compte au moins une appli de cette règle : un groupe
+        // réglé sur « mes applis surveillées » ou « tout le téléphone » les compte toutes.
+        val covers = Rules.ruleCovers(this, r)
+        val shared = r.hasApps && store.groups.any { g ->
+            g.scope != GroupRef.SCOPE_SOME || (g.apps - Apps.settings(this)).any(covers)
+        }
+        if (shared) {
             col.text(tv("Les règles de tes groupes s'ajoutent à celle-ci : c'est la plus stricte qui bloque.",
                 "Les règles de vos groupes s'ajoutent à celle-ci : c'est la plus stricte qui bloque."), 14f, Ui.MUTED, top = 18)
         }

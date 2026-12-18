@@ -58,6 +58,15 @@ object Apps {
      * claviers, Réglages, et le téléphone et les SMS si [calls].
      */
     fun essentials(ctx: Context, calls: Boolean): Set<String> {
+        // Revu toutes les minutes au plus : l'écran de blocage le consulte à chaque changement d'appli.
+        val now = System.currentTimeMillis()
+        essentialsCache[calls]?.let { (at, set) -> if (now - at < 60_000L) return set }
+        return computeEssentials(ctx, calls).also { essentialsCache[calls] = now to it }
+    }
+
+    private val essentialsCache = java.util.concurrent.ConcurrentHashMap<Boolean, Pair<Long, Set<String>>>()
+
+    private fun computeEssentials(ctx: Context, calls: Boolean): Set<String> {
         val s = mutableSetOf("android", "com.android.systemui", ctx.packageName)
         s += launchers(ctx)
         s += settings(ctx)

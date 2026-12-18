@@ -47,14 +47,18 @@ class AppRule(
     var schedStart: Int,
     var schedEnd: Int,
     var schedDays: Int,
+    /** Toute la règle vaut pour tout le téléphone (sauf téléphone, SMS et l'indispensable) : [apps] est ignoré. */
+    var allPhone: Boolean = false,
 ) {
     val schedule get() = Schedule(schedOn, schedStart, schedEnd, schedDays)
     val hasLimit get() = limitMin >= 0
+    /** La règle porte sur au moins une appli. */
+    val hasApps get() = allPhone || apps.isNotEmpty()
 
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("name", name).put("apps", JSONArray(apps.toList()))
         .put("limit", limitMin).put("sched_on", schedOn).put("sched_start", schedStart)
-        .put("sched_end", schedEnd).put("sched_days", schedDays)
+        .put("sched_end", schedEnd).put("sched_days", schedDays).put("all", allPhone)
 
     companion object {
         fun newId() = "r" + System.currentTimeMillis().toString(36) + (0..999).random()
@@ -72,6 +76,7 @@ class AppRule(
                 o.optInt("sched_start", 22 * 60),
                 o.optInt("sched_end", 7 * 60),
                 o.optInt("sched_days", 0b1111111),
+                o.optBoolean("all", false),
             )
         }
 
