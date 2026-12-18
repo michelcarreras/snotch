@@ -150,8 +150,8 @@ class OnboardingActivity : Activity() {
             16f, Ui.MUTED, top = 10
         )
         val steps = Guard.steps(this) + Step(
-            tv("Les notifications te préviennent quand quelqu'un de ton groupe craque. Facultatif.",
-                "Les notifications vous préviennent quand quelqu'un de votre groupe craque. Facultatif."),
+            tv("Les notifications t'apportent le bilan du dimanche soir et, si tu rejoins un groupe, te disent quand quelqu'un craque. Facultatif.",
+                "Les notifications vous apportent le bilan du dimanche soir et, si vous rejoignez un groupe, vous disent quand quelqu'un craque. Facultatif."),
             "Autoriser les notifications", notificationsGranted()
         ) {
             if (Build.VERSION.SDK_INT >= 33) {

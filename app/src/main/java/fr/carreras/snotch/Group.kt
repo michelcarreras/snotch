@@ -66,7 +66,6 @@ object Group {
             // Le total du jour sur les applis qui comptent dans chaque groupe, le nombre de craquages
             // et les noms de ces applis : jamais le temps passé sur une appli en particulier.
             runCatching { Usage.today(app, fresh = true) }
-            val craved = store.cravedToday
             val groups = store.groups
             for (g in groups) {
                 try {
@@ -76,7 +75,7 @@ object Group {
                         .put("token", g.token)
                         .put("day", Store.today())
                         .put("minutes", minutes)
-                        .put("craved", craved)
+                        .put("craved", store.groupCraved(g.token))
                     keep(app, store, g.token, call(store.serverUrl, body), named = groups.size > 1)
                 } catch (_: Exception) {
                 }
@@ -117,11 +116,15 @@ object Group {
         }
     }
 
-    /** Prévient mes groupes que j'ai forcé un blocage, sans dire sur quelle appli. */
-    fun snitch(ctx: Context) {
+    /**
+     * Prévient les groupes qui fermaient cette appli que j'ai forcé leur blocage, sans dire sur quelle appli.
+     * Un craquage sur un blocage qui ne vient que de mes règles perso ne regarde pas les groupes.
+     */
+    fun snitch(ctx: Context, pkg: String) {
         val store = Store(ctx)
-        if (!store.inGroup) return
-        val tokens = store.groups.map { it.token }
+        val tokens = Rules.groupsBlocking(ctx, store, pkg).map { it.token }
+        if (tokens.isEmpty()) return
+        tokens.forEach { store.addGroupCraved(it) }
         io.execute {
             for (t in tokens) runCatching {
                 call(store.serverUrl, JSONObject()

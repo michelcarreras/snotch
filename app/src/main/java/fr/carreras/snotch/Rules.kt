@@ -18,10 +18,32 @@ object Rules {
         val exhausted: Boolean get() = usedMs >= limitMs
     }
 
+    /**
+     * Les applis d'une règle perso : sa liste, ou tout le téléphone sauf l'indispensable
+     * (accueil, système, claviers, Réglages, téléphone et SMS). Les Réglages ne comptent jamais.
+     */
+    fun ruleCovers(ctx: Context, r: AppRule): (String) -> Boolean =
+        if (r.allPhone) Apps.essentials(ctx, calls = true).let { keep -> { pkg: String -> pkg !in keep } }
+        else (r.apps - Apps.settings(ctx)).let { set -> { pkg: String -> pkg in set } }
+
+    /** Temps du jour (ou d'une période, d'après [usage]) passé sur les applis de la règle. */
+    fun ruleUsedMs(ctx: Context, r: AppRule, usage: Map<String, Long>): Long {
+        val covers = ruleCovers(ctx, r)
+        return usage.entries.sumOf { (pkg, ms) -> if (covers(pkg)) ms else 0L }
+    }
+
+    /** Une appli est surveillée si au moins une règle perso la contient. */
+    fun watchedCovers(ctx: Context, store: Store): (String) -> Boolean {
+        val all = store.rules.filter { it.hasApps }.map { ruleCovers(ctx, it) }
+        return { pkg -> all.any { it(pkg) } }
+    }
+
+    /** Au moins une règle perso porte sur tout le téléphone. */
+    fun watchesAll(store: Store) = store.rules.any { it.allPhone }
+
     fun ruleBudget(ctx: Context, r: AppRule, fresh: Boolean = false): Budget? {
-        if (!r.hasLimit) return null
-        val t = Usage.today(ctx, fresh)
-        return Budget(r.name, r.apps.sumOf { t[it] ?: 0L }, r.limitMin * 60_000L, false) { it in r.apps }
+        if (!r.hasLimit || !r.hasApps) return null
+        return Budget(r.name, ruleUsedMs(ctx, r, Usage.today(ctx, fresh)), r.limitMin * 60_000L, false, ruleCovers(ctx, r))
     }
 
     fun groupBudget(ctx: Context, store: Store, g: GroupRef, fresh: Boolean = false): Budget? {
@@ -38,7 +60,7 @@ object Rules {
     fun groupCovers(ctx: Context, store: Store, g: GroupRef): (String) -> Boolean = when (g.scope) {
         GroupRef.SCOPE_ALL -> Apps.essentials(ctx, calls = true).let { keep -> { pkg: String -> pkg !in keep } }
         GroupRef.SCOPE_SOME -> (g.apps - Apps.settings(ctx)).let { set -> { pkg: String -> pkg in set } }
-        else -> store.blocked.let { set -> { pkg: String -> pkg in set } }
+        else -> watchedCovers(ctx, store)
     }
 
     /** Mon temps du jour sur les applis qui comptent dans ce groupe, envoyé au serveur. */
@@ -48,20 +70,36 @@ object Rules {
     }
 
     /** Noms des applis que je fais compter dans ce groupe, montrés aux autres membres (vide = tout le téléphone). */
-    fun groupLabels(ctx: Context, store: Store, g: GroupRef): List<String> = when (g.scope) {
-        GroupRef.SCOPE_ALL -> emptySet<String>()
-        GroupRef.SCOPE_SOME -> g.apps - Apps.settings(ctx)
+    fun groupLabels(ctx: Context, store: Store, g: GroupRef): List<String> = when {
+        g.scope == GroupRef.SCOPE_ALL -> emptySet<String>()
+        g.scope == GroupRef.SCOPE_WATCHED && watchesAll(store) -> emptySet()
+        g.scope == GroupRef.SCOPE_SOME -> g.apps - Apps.settings(ctx)
         else -> store.blocked
     }.map { Apps.label(ctx, it) }.sortedBy { it.lowercase() }
 
     /** Tous les budgets du jour : règles perso avec limite, puis groupes. */
     fun budgets(ctx: Context, store: Store, fresh: Boolean = false): List<Budget> =
-        store.rules.filter { it.apps.isNotEmpty() }.mapNotNull { ruleBudget(ctx, it, fresh) } +
+        store.rules.mapNotNull { ruleBudget(ctx, it, fresh) } +
             store.groups.mapNotNull { groupBudget(ctx, store, it, fresh) }
 
     /** Le budget le plus serré qui concerne cette appli, ou le plus serré de tous si pkg est null. */
     fun tightest(ctx: Context, store: Store, pkg: String? = null, fresh: Boolean = false): Budget? =
         budgets(ctx, store, fresh).filter { pkg == null || it.covers(pkg) }.minByOrNull { it.remainingMs }
+
+    /** Les groupes où cette appli compte, d'après mon choix d'applis dans chacun. */
+    fun groupsCovering(ctx: Context, store: Store, pkg: String): List<GroupRef> =
+        if (pkg in Apps.settings(ctx)) emptyList() else store.groups.filter { groupCovers(ctx, store, it)(pkg) }
+
+    /**
+     * Les groupes qui ferment cette appli en ce moment (plage ou temps commun épuisé).
+     * Ce sont eux, et eux seuls, qu'on prévient si je force le blocage.
+     */
+    fun groupsBlocking(ctx: Context, store: Store, pkg: String): List<GroupRef> {
+        val now = Calendar.getInstance()
+        return groupsCovering(ctx, store, pkg).filter { g ->
+            g.schedule.active(now) || groupBudget(ctx, store, g)?.exhausted == true
+        }
+    }
 
     fun focusActive(store: Store) = store.focusUntil > System.currentTimeMillis()
 
@@ -69,18 +107,14 @@ object Rules {
     fun blockReason(ctx: Context, store: Store, pkg: String): String? {
         Pomodoro.blockReason(ctx, store, pkg)?.let { return it }
         if (pkg in Apps.settings(ctx)) return null
-        val watched = pkg in store.blocked
-        val groups = store.groups.filter { groupCovers(ctx, store, it)(pkg) }
+        val mine = store.rules.filter { it.hasApps && ruleCovers(ctx, it)(pkg) }
+        val watched = mine.isNotEmpty()
+        val groups = groupsCovering(ctx, store, pkg)
         if (!watched && groups.isEmpty()) return null
-        // En mode strict, un contournement accordé avant la concentration ne la traverse pas.
-        val strictFocus = store.strictFocus && focusActive(store)
-        if (store.passUntil(pkg) > System.currentTimeMillis() && !strictFocus) return null
-        // Une session de concentration ne ferme que les applis surveillées.
-        if (watched && focusActive(store)) {
-            return "Session de concentration jusqu'à ${clock(store.focusUntil)}."
-        }
+        // La concentration est réglée plus haut (Pomodoro) : une appli qu'elle laisse ouverte
+        // reste soumise aux règles habituelles, contournement compris.
+        if (store.passUntil(pkg) > System.currentTimeMillis()) return null
         val now = Calendar.getInstance()
-        val mine = store.rules.filter { pkg in it.apps }
         for (r in mine) {
             if (r.schedule.active(now)) return "Plage bloquée ${r.schedule.describe()}${tag(r.name, mine.size)}."
         }

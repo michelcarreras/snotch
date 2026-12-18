@@ -56,21 +56,22 @@ class BlockActivity : Activity() {
         col.text("$label est bloquée par Snotch.", 20f, Color.WHITE, Ui.BODY_BOLD, 8)
         col.text(reason, 16f, Color.parseColor("#B8B3A7"), top = 10)
 
+        // Le temps du jour n'est montré que s'il est la cause du blocage : bloquée par une plage, l'appli
+        // n'a rien à voir avec le temps d'un groupe ou d'une autre règle qui la compte aussi.
         val b = Rules.tightest(this, store, pkg)
-        if (b != null && b.limitMs > 0) {
-            col.text("Aujourd'hui : ${Store.duration(b.usedMs)} sur ${Store.duration(b.limitMs)}.", 14f, Color.parseColor("#8A857A"), top = 6)
+        if (b != null && b.limitMs > 0 && b.exhausted) {
+            val whose = if (b.group) "Groupe ${b.name}, aujourd'hui" else "Aujourd'hui"
+            col.text("$whose : ${Store.duration(b.usedMs)} sur ${Store.duration(b.limitMs)}.", 14f, Color.parseColor("#8A857A"), top = 6)
         }
 
         val close = col.wideButton("Fermer", primary = true, top = 40) { goHome() }
         close.minHeight = dp(54)
 
-        // Pas de contournement : mode strict pendant une concentration, ou quota du jour atteint.
-        val strict = store.strictFocus && Rules.focusActive(store)
+        // Pas de contournement : quota du jour atteint.
         val left = store.bypassLeft
-        if (strict || left == 0) {
+        if (left == 0) {
             col.text(
-                if (strict) "Mode strict : pas de contournement pendant la concentration."
-                else tv("Tu as déjà forcé le blocage ${store.bypassMax} fois aujourd'hui. C'est fini pour aujourd'hui.",
+                tv("Tu as déjà forcé le blocage ${store.bypassMax} fois aujourd'hui. C'est fini pour aujourd'hui.",
                     "Vous avez déjà forcé le blocage ${store.bypassMax} fois aujourd'hui. C'est fini pour aujourd'hui."),
                 14f, Color.parseColor("#8A857A"), top = 18
             )
@@ -79,7 +80,14 @@ class BlockActivity : Activity() {
             whiteOutline(force)
             force.setOnClickListener {
                 force.isEnabled = false
-                val warn = if (store.inGroup) tv(" Ton groupe sera prévenu.", " Votre groupe sera prévenu.") else ""
+                // Seuls les groupes qui ferment cette appli maintenant sont prévenus.
+                val told = Rules.groupsBlocking(this, store, pkg)
+                val warn = when {
+                    told.isEmpty() -> ""
+                    told.size == 1 && store.groups.size == 1 -> tv(" Ton groupe sera prévenu.", " Votre groupe sera prévenu.")
+                    told.size == 1 -> " Le groupe ${told[0].name} sera prévenu."
+                    else -> tv(" Tes groupes seront prévenus.", " Vos groupes seront prévenus.")
+                }
                 timer = object : CountDownTimer(WAIT_MS, 1000) {
                     override fun onTick(left: Long) {
                         force.text = tv("Patiente", "Patientez") + " ${(left + 999) / 1000} s…$warn"
@@ -104,7 +112,7 @@ class BlockActivity : Activity() {
         })
     }
 
-    /** Pendant un pomodoro : on ne sort qu'en l'arrêtant, après un avertissement. */
+    /** Pendant une concentration : on ne sort qu'en l'arrêtant, après un avertissement (jamais en mode strict). */
     private fun renderPomodoro(pkg: String, label: String) {
         val col = column().apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -114,18 +122,27 @@ class BlockActivity : Activity() {
             setImageDrawable(Apps.icon(this@BlockActivity, pkg))
             alpha = 0.5f
         }, LinearLayout.LayoutParams(dp(56), dp(56)))
+        val pomo = Pomodoro.isPomodoro(store)
+        val stopLabel = if (pomo) "Arrêter le pomodoro" else "Arrêter la concentration"
         col.text("Pas maintenant.", 48f, Ui.ACCENT, Ui.DISPLAY, 18)
-        col.text(tv("Tu es en plein pomodoro, $label peut attendre.", "Vous êtes en plein pomodoro, $label peut attendre."),
+        col.text(if (pomo) tv("Tu es en plein pomodoro, $label peut attendre.", "Vous êtes en plein pomodoro, $label peut attendre.")
+            else tv("Tu es en pleine concentration, $label peut attendre.", "Vous êtes en pleine concentration, $label peut attendre."),
             20f, Color.WHITE, Ui.BODY_BOLD, 8)
-        val left = ((store.pomoEnd - System.currentTimeMillis()) / 60_000L + 1).coerceAtLeast(1)
-        col.text("Encore $left min, jusqu'à ${Rules.clock(store.pomoEnd)}.", 16f, Color.parseColor("#B8B3A7"), top = 10)
-        col.wideButton("Retourner au pomodoro", primary = true, top = 40) {
+        val left = ((store.focusUntil - System.currentTimeMillis()) / 60_000L + 1).coerceAtLeast(1)
+        col.text("Encore $left min, jusqu'à ${Rules.clock(store.focusUntil)}.", 16f, Color.parseColor("#B8B3A7"), top = 10)
+        col.wideButton(if (pomo) "Retourner au pomodoro" else "Retourner à la concentration", primary = true, top = 40) {
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             finish()
         }.minHeight = dp(54)
-        val stop = col.wideButton("Arrêter le pomodoro", top = 10) {
+        if (store.strictFocus) {
+            col.text("Mode strict : impossible d'arrêter avant la fin.",
+                14f, Color.parseColor("#8A857A"), top = 18)
+            show(col)
+            return
+        }
+        val stop = col.wideButton(stopLabel, top = 10) {
             android.app.AlertDialog.Builder(this)
-                .setTitle("Arrêter le pomodoro ?")
+                .setTitle("$stopLabel ?")
                 .setMessage(tv("La session s'arrête, les notifications reviennent et tu pourras ouvrir $label. Le sablier repart de zéro.",
                     "La session s'arrête, les notifications reviennent et vous pourrez ouvrir $label. Le sablier repart de zéro."))
                 .setPositiveButton("Arrêter quand même") { _, _ ->
@@ -154,7 +171,7 @@ class BlockActivity : Activity() {
         store.setPass(pkg, System.currentTimeMillis() + store.bypassMin * 60_000L)
         store.cravedToday = store.cravedToday + 1
         History.noteCraving(this)
-        Group.snitch(this)
+        Group.snitch(this, pkg)
         Group.sync(this)
         val launch = packageManager.getLaunchIntentForPackage(pkg)
         if (launch != null) startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

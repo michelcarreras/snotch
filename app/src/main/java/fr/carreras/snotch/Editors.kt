@@ -38,7 +38,10 @@ fun Activity.limitEditor(col: LinearLayout, initial: Int, allowNone: Boolean, ch
 /** Plage horaire : activée ou non, heures de début et de fin, jours. */
 fun Activity.scheduleEditor(col: LinearLayout, initial: Schedule, changed: (Schedule) -> Unit) {
     var s = initial
-    fun update(n: Schedule) { s = n; changed(n) }
+    // Phrase qui dit exactement ce qui sera bloqué, surtout quand la plage passe minuit.
+    var summary: android.widget.TextView? = null
+    fun said() = if (s.on) "Bloqué ${s.describe()}." else "Rien n'est bloqué tant que la plage est désactivée."
+    fun update(n: Schedule) { s = n; changed(n); summary?.text = said() }
 
     val toggle = col.wideButton(if (s.on) "Plage activée" else "Plage désactivée", primary = s.on) {}
     toggle.setOnClickListener {
@@ -63,6 +66,10 @@ fun Activity.scheduleEditor(col: LinearLayout, initial: Schedule, changed: (Sche
             style(b, s.days and (1 shl i) != 0)
         }
     }
+    summary = col.text(said(), 14f, Ui.MUTED, top = 10)
+    col.text(tv("Si la plage passe minuit, coche le soir où elle commence : vendredi coché bloque du vendredi soir au samedi matin.",
+        "Si la plage passe minuit, cochez le soir où elle commence : vendredi coché bloque du vendredi soir au samedi matin."),
+        13f, Ui.MUTED, top = 4)
 }
 
 private fun Activity.pickTime(current: Int, done: (Int) -> Unit) {

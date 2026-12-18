@@ -12,7 +12,9 @@ data class Schedule(val on: Boolean, val start: Int, val end: Int, val days: Int
         val minutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
         // Calendar : dimanche = 1 ... samedi = 7  →  lundi = 0 ... dimanche = 6
         val day = (now.get(Calendar.DAY_OF_WEEK) + 5) % 7
-        return if (start <= end) {
+        // Début et fin à la même heure : toute la journée, les jours cochés.
+        if (start == end) return days and (1 shl day) != 0
+        return if (start < end) {
             minutes in start until end && days and (1 shl day) != 0
         } else {
             // plage qui passe minuit : la partie après minuit appartient à la veille
@@ -22,14 +24,45 @@ data class Schedule(val on: Boolean, val start: Int, val end: Int, val days: Int
         }
     }
 
-    /** « de 22:00 à 07:00 », suivi des jours s'ils ne sont pas tous cochés. */
+    /**
+     * « de 09:00 à 17:00 en semaine ». Pour une plage qui passe minuit, les jours cochés sont les soirs
+     * où elle commence : on dit donc de quel soir à quel matin, sinon « en semaine » ne veut rien dire.
+     */
     fun describe(): String {
-        val base = "de ${Store.hhmm(start)} à ${Store.hhmm(end)}"
-        if (days == 0b1111111) return base
-        if (days == 0b0011111) return "$base en semaine"
-        if (days == 0b1100000) return "$base le week-end"
-        val names = listOf("lun", "mar", "mer", "jeu", "ven", "sam", "dim")
-        return base + " (" + names.filterIndexed { i, _ -> days and (1 shl i) != 0 }.joinToString(", ") + ")"
+        val names = listOf("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+        val short = listOf("lun", "mar", "mer", "jeu", "ven", "sam", "dim")
+        val picked = short.filterIndexed { i, _ -> days and (1 shl i) != 0 }
+        if (start == end) return "toute la journée" + when (days) {
+            0b1111111 -> ""
+            0 -> " (aucun jour coché)"
+            else -> " (" + picked.joinToString(", ") + ")"
+        }
+        if (start < end) {
+            val base = "de ${Store.hhmm(start)} à ${Store.hhmm(end)}"
+            return when (days) {
+                0 -> "$base (aucun jour coché)"
+                0b1111111 -> base
+                0b0011111 -> "$base en semaine"
+                0b1100000 -> "$base le week-end"
+                else -> "$base (" + picked.joinToString(", ") + ")"
+            }
+        }
+        val night = "de ${Store.hhmm(start)} au lendemain ${Store.hhmm(end)}"
+        // Jours cochés qui se suivent, même à cheval sur le dimanche : « du vendredi soir au lundi matin ».
+        fun picks(d: Int) = days and (1 shl ((d + 7) % 7)) != 0
+        val starts = (0..6).filter { picks(it) && !picks(it - 1) }
+        return when {
+            days == 0b1111111 -> "chaque nuit, $night"
+            days == 0 -> "$night (aucun jour coché)"
+            starts.size == 1 -> {
+                val first = starts[0]
+                var n = 0
+                while (n < 7 && picks(first + n)) n++
+                if (n == 1) "$night, le ${names[first]} soir"
+                else "$night, du ${names[first]} soir au ${names[(first + n) % 7]} matin"
+            }
+            else -> "$night, les soirs : " + picked.joinToString(", ")
+        }
     }
 }
 
@@ -47,14 +80,18 @@ class AppRule(
     var schedStart: Int,
     var schedEnd: Int,
     var schedDays: Int,
+    /** Toute la règle vaut pour tout le téléphone (sauf téléphone, SMS et l'indispensable) : [apps] est ignoré. */
+    var allPhone: Boolean = false,
 ) {
     val schedule get() = Schedule(schedOn, schedStart, schedEnd, schedDays)
     val hasLimit get() = limitMin >= 0
+    /** La règle porte sur au moins une appli. */
+    val hasApps get() = allPhone || apps.isNotEmpty()
 
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("name", name).put("apps", JSONArray(apps.toList()))
         .put("limit", limitMin).put("sched_on", schedOn).put("sched_start", schedStart)
-        .put("sched_end", schedEnd).put("sched_days", schedDays)
+        .put("sched_end", schedEnd).put("sched_days", schedDays).put("all", allPhone)
 
     companion object {
         fun newId() = "r" + System.currentTimeMillis().toString(36) + (0..999).random()
@@ -72,6 +109,7 @@ class AppRule(
                 o.optInt("sched_start", 22 * 60),
                 o.optInt("sched_end", 7 * 60),
                 o.optInt("sched_days", 0b1111111),
+                o.optBoolean("all", false),
             )
         }
 

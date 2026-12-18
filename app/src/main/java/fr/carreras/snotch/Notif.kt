@@ -31,14 +31,19 @@ object Notif {
         if (granted(a)) return
         Store(a).notifAsked = true
         if (a.shouldShowRequestPermissionRationale(PERMISSION)) {
+            // Sans groupe, on ne parle pas d'alertes de groupe : les notifications servent au bilan du dimanche.
+            val group = Store(a).inGroup
             AlertDialog.Builder(a)
-                .setTitle("Alertes du groupe")
-                .setMessage(a.tv(
-                    "Snotch t'envoie une notification quand quelqu'un du groupe force un blocage. " +
-                        "Sans cette autorisation, tu ne seras pas prévenu.",
-                    "Snotch vous envoie une notification quand quelqu'un du groupe force un blocage. " +
-                        "Sans cette autorisation, vous ne serez pas prévenu."
-                ))
+                .setTitle(if (group) "Alertes du groupe" else "Notifications")
+                .setMessage(when {
+                    group -> a.tv(
+                        "Snotch t'envoie une notification quand quelqu'un du groupe force un blocage. " +
+                            "Sans cette autorisation, tu ne seras pas prévenu.",
+                        "Snotch vous envoie une notification quand quelqu'un du groupe force un blocage. " +
+                            "Sans cette autorisation, vous ne serez pas prévenu.")
+                    else -> a.tv("Snotch t'envoie le bilan de ta semaine le dimanche soir. Sans cette autorisation, il n'arrivera pas.",
+                        "Snotch vous envoie le bilan de votre semaine le dimanche soir. Sans cette autorisation, il n'arrivera pas.")
+                })
                 .setPositiveButton("Continuer") { _, _ -> a.requestPermissions(arrayOf(PERMISSION), REQUEST) }
                 .setNegativeButton("Plus tard", null)
                 .show()
