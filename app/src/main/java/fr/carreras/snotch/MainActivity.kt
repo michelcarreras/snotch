@@ -17,6 +17,10 @@ class MainActivity : Activity() {
         @Volatile var visible = false
         /** Onglet à ouvrir (la notification du bilan ouvre « Temps », en vue Semaine). */
         const val EXTRA_TAB = "tab"
+        const val TAB_APPS = 0
+        const val TAB_GROUP = 1
+        const val TAB_TIME = 2
+        const val TAB_FOCUS = 3
         const val EXTRA_WEEK = "week"
     }
 
@@ -25,7 +29,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = Store(this)
-        tab = savedInstanceState?.getInt("tab") ?: intent.getIntExtra(EXTRA_TAB, 0)
+        tab = savedInstanceState?.getInt("tab") ?: intent.getIntExtra(EXTRA_TAB, TAB_FOCUS)
         if (intent.getBooleanExtra(EXTRA_WEEK, false)) stats.week = true
         // Avant l'accueil, c'est lui qui demande les autorisations, notifications comprises.
         // Qui a déjà donné l'accès aux données d'usage avait déjà installé l'appli : pas d'accueil.
@@ -42,7 +46,7 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.hasExtra(EXTRA_TAB)) tab = intent.getIntExtra(EXTRA_TAB, 0)
+        if (intent.hasExtra(EXTRA_TAB)) tab = intent.getIntExtra(EXTRA_TAB, TAB_FOCUS)
         if (intent.getBooleanExtra(EXTRA_WEEK, false)) stats.week = true
     }
 
@@ -65,10 +69,10 @@ class MainActivity : Activity() {
     private var tab = 0
 
     private val tabs get() = listOf(
-        "Concentration" to R.drawable.ic_tab_focus,
         tv("Mes applis", "Mes applications") to R.drawable.ic_tab_apps,
         "Groupes" to R.drawable.ic_tab_group,
         "Temps" to R.drawable.ic_tab_time,
+        "Concentration" to R.drawable.ic_tab_focus,
     )
 
     private fun tabBar(): View {
@@ -108,10 +112,10 @@ class MainActivity : Activity() {
         header(col, tabs[tab].first)
         setup(col)
         when (tab) {
-            0 -> focusTab(col)
-            1 -> appsTab(col)
-            2 -> groupTab(col)
-            else -> timeTab(col)
+            TAB_APPS -> appsTab(col)
+            TAB_GROUP -> groupTab(col)
+            TAB_TIME -> timeTab(col)
+            else -> focusTab(col)
         }
     }
 
@@ -173,7 +177,7 @@ class MainActivity : Activity() {
             }
             else -> { glass.idleText = "%02d:00".format(pomo); glass.label = "Pomodoro" }
         }
-        glass.onEnd = { Pomodoro.sync(this); if (!isFinishing && tab == 0) render() }
+        glass.onEnd = { Pomodoro.sync(this); if (!isFinishing && tab == TAB_FOCUS) render() }
         col.addView(glass, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
 
         if (pomoOn) {
