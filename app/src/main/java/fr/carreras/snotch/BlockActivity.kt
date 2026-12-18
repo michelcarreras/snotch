@@ -56,9 +56,12 @@ class BlockActivity : Activity() {
         col.text("$label est bloquée par Snotch.", 20f, Color.WHITE, Ui.BODY_BOLD, 8)
         col.text(reason, 16f, Color.parseColor("#B8B3A7"), top = 10)
 
+        // Le temps du jour n'est montré que s'il est la cause du blocage : bloquée par une plage, l'appli
+        // n'a rien à voir avec le temps d'un groupe ou d'une autre règle qui la compte aussi.
         val b = Rules.tightest(this, store, pkg)
-        if (b != null && b.limitMs > 0) {
-            col.text("Aujourd'hui : ${Store.duration(b.usedMs)} sur ${Store.duration(b.limitMs)}.", 14f, Color.parseColor("#8A857A"), top = 6)
+        if (b != null && b.limitMs > 0 && b.exhausted) {
+            val whose = if (b.group) "Groupe ${b.name}, aujourd'hui" else "Aujourd'hui"
+            col.text("$whose : ${Store.duration(b.usedMs)} sur ${Store.duration(b.limitMs)}.", 14f, Color.parseColor("#8A857A"), top = 6)
         }
 
         val close = col.wideButton("Fermer", primary = true, top = 40) { goHome() }
