@@ -111,13 +111,9 @@ object Rules {
         val watched = mine.isNotEmpty()
         val groups = groupsCovering(ctx, store, pkg)
         if (!watched && groups.isEmpty()) return null
-        // En mode strict, un contournement accordé avant la concentration ne la traverse pas.
-        val strictFocus = store.strictFocus && focusActive(store)
-        if (store.passUntil(pkg) > System.currentTimeMillis() && !strictFocus) return null
-        // Une session de concentration ne ferme que les applis surveillées.
-        if (watched && focusActive(store)) {
-            return "Session de concentration jusqu'à ${clock(store.focusUntil)}."
-        }
+        // La concentration est réglée plus haut (Pomodoro) : une appli qu'elle laisse ouverte
+        // reste soumise aux règles habituelles, contournement compris.
+        if (store.passUntil(pkg) > System.currentTimeMillis()) return null
         val now = Calendar.getInstance()
         for (r in mine) {
             if (r.schedule.active(now)) return "Plage bloquée ${r.schedule.describe()}${tag(r.name, mine.size)}."

@@ -32,7 +32,7 @@ class Store(context: Context) {
     var theme: Int
         get() = p.getInt("theme", 0)
         set(v) = p.edit().putInt("theme", v).apply()
-    /** Pendant une concentration, plus de « Ouvrir quand même ». */
+    /** Une concentration lancée ne peut plus être arrêtée avant la fin. */
     var strictFocus: Boolean
         get() = p.getBoolean("strict", false)
         set(v) = p.edit().putBoolean("strict", v).apply()

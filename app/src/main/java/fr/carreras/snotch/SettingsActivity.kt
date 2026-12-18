@@ -73,15 +73,15 @@ class SettingsActivity : Activity() {
 
     private fun concentration(col: LinearLayout) {
         toggle(col, "Mode strict", store.strictFocus,
-            "Pendant une concentration, le bouton « Ouvrir quand même » disparaît. Aucun contournement possible."
+            "Une fois lancée, une concentration (pomodoro ou d'une traite) ne peut plus être arrêtée avant la fin."
         ) { store.strictFocus = it }
         stepper(col, "Durée de concentration (pomodoro)",
             { "${store.pomoFocusMin} min" }, 5) { store.pomoFocusMin += it }
         stepper(col, "Durée de la pause", { "${store.pomoBreakMin} min" }, 1) { store.pomoBreakMin += it }
-        toggle(col, "Téléphone et SMS pendant un pomodoro", store.pomoCalls,
+        toggle(col, "Téléphone et SMS pendant une concentration", store.pomoCalls,
             "Les appels et l'appli Messages restent utilisables, le reste est fermé."
         ) { store.pomoCalls = it }
-        col.wideButton("Applis autorisées pendant un pomodoro", top = 8) {
+        col.wideButton("Applis autorisées pendant une concentration", top = 8) {
             startActivity(Intent(this, AppsActivity::class.java).putExtra(AppsActivity.EXTRA_POMO, true))
         }
     }

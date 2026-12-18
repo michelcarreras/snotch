@@ -143,8 +143,8 @@ class MainActivity : Activity() {
 
     private fun focusTab(col: LinearLayout) {
         val now = System.currentTimeMillis()
-        val pomoOn = Pomodoro.active(store)
-        val focus = Rules.focusActive(store)
+        val focus = Pomodoro.active(store)
+        val pomoOn = focus && Pomodoro.isPomodoro(store)
         val breakEnd = store.pomoEnd + store.pomoBreakMin * 60_000L
         val onBreak = !focus && store.pomoEnd != 0L && now >= store.pomoEnd && now < breakEnd
         val pomo = store.pomoFocusMin
@@ -152,11 +152,10 @@ class MainActivity : Activity() {
 
         col.text(
             when {
-                pomoOn && dnd -> tv("Notifications coupées et autres applis fermées jusqu'à ${Rules.clock(store.focusUntil)}.",
+                focus && dnd -> tv("Notifications coupées et autres applis fermées jusqu'à ${Rules.clock(store.focusUntil)}.",
                     "Notifications coupées et autres applications fermées jusqu'à ${Rules.clock(store.focusUntil)}.")
-                pomoOn -> tv("Autres applis fermées jusqu'à ${Rules.clock(store.focusUntil)}.",
+                focus -> tv("Autres applis fermées jusqu'à ${Rules.clock(store.focusUntil)}.",
                     "Autres applications fermées jusqu'à ${Rules.clock(store.focusUntil)}.")
-                focus -> "Concentration jusqu'à ${Rules.clock(store.focusUntil)}"
                 onBreak -> tv("Pause jusqu'à ${Rules.clock(breakEnd)}. Tu as bien bossé.", "Pause jusqu'à ${Rules.clock(breakEnd)}. Bon travail.")
                 else -> tv("Un pomodoro coupe les notifications et ferme toutes les autres applis jusqu'à la fin.",
                     "Un pomodoro coupe les notifications et ferme toutes les autres applications jusqu'à la fin.")
@@ -181,20 +180,21 @@ class MainActivity : Activity() {
         glass.onEnd = { Pomodoro.sync(this); if (!isFinishing && tab == TAB_FOCUS) render() }
         col.addView(glass, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
 
-        if (pomoOn) {
-            col.wideButton("Arrêter le pomodoro", top = 16) {
+        if (focus) {
+            val stopLabel = if (pomoOn) "Arrêter le pomodoro" else "Arrêter la concentration"
+            if (store.strictFocus) {
+                col.text("Mode strict : impossible d'arrêter avant la fin.", 14f, Ui.MUTED, top = 16)
+                return
+            }
+            col.wideButton(stopLabel, top = 16) {
                 android.app.AlertDialog.Builder(this)
-                    .setTitle("Arrêter le pomodoro ?")
+                    .setTitle("$stopLabel ?")
                     .setMessage(tv("La session s'arrête, les notifications reviennent et le sablier repart de zéro.",
                         "La session s'arrête, les notifications reviennent et le sablier repart de zéro."))
                     .setPositiveButton("Arrêter quand même") { _, _ -> Pomodoro.stop(this, store); render() }
                     .setNegativeButton("Continuer à bosser", null)
                     .show()
             }
-            return
-        }
-        if (focus) {
-            col.wideButton("Arrêter", primary = true, top = 16) { Pomodoro.stop(this, store); render() }
             return
         }
 
@@ -217,33 +217,22 @@ class MainActivity : Activity() {
             col.wideButton("Autoriser Ne pas déranger", top = 8) { Pomodoro.openDndSettings(this) }
         }
 
-        col.label("Autres sessions")
-        if (store.rules.none { it.hasApps }) {
-            col.text(tv("Choisis d'abord les applis à bloquer dans l'onglet Mes applis.",
-                "Choisissez d'abord les applications à bloquer dans l'onglet Mes applications."), 15f, Ui.INK, top = 8)
-        } else {
-            fun start(min: Int) {
-                store.focusStart = System.currentTimeMillis()
-                store.focusUntil = store.focusStart + min * 60_000L
-                store.pomoEnd = 0
-                render()
-            }
-            col.text("Seules tes applis bloquées sont fermées, les notifications restent actives."
-                .let { tv(it, "Seules vos applications bloquées sont fermées, les notifications restent actives.") }, 14f, Ui.MUTED, top = 6)
-            col.buttonRow("50 min" to { start(50) }, "1 h" to { start(60) }, "2 h" to { start(120) })
-        }
+        col.label("D'une traite")
+        col.text(tv("Même fermeture que le pomodoro, mêmes applis autorisées, mais sans pause.",
+            "Même fermeture que le pomodoro, mêmes applications autorisées, mais sans pause."), 14f, Ui.MUTED, top = 6)
+        col.buttonRow("50 min" to { askThenStart(50) }, "1 h" to { askThenStart(60) }, "2 h" to { askThenStart(120) })
     }
 
-    /** Propose une fois d'autoriser Ne pas déranger avant le premier pomodoro. */
-    private fun askThenStart() {
-        if (Pomodoro.dndGranted(this) || store.dndAsked) { Pomodoro.start(this, store); render(); return }
+    /** Propose une fois d'autoriser Ne pas déranger avant la première session. [minutes] null = pomodoro. */
+    private fun askThenStart(minutes: Int? = null) {
+        if (Pomodoro.dndGranted(this) || store.dndAsked) { Pomodoro.start(this, store, minutes); render(); return }
         store.dndAsked = true
         android.app.AlertDialog.Builder(this)
             .setTitle("Couper les notifications ?")
-            .setMessage(tv("Pour couper les notifications pendant le pomodoro, Android demande d'autoriser Snotch à régler Ne pas déranger. Tu peux aussi lancer sans.",
-                "Pour couper les notifications pendant le pomodoro, Android demande d'autoriser Snotch à régler Ne pas déranger. Vous pouvez aussi lancer sans."))
+            .setMessage(tv("Pour couper les notifications pendant la session, Android demande d'autoriser Snotch à régler Ne pas déranger. Tu peux aussi lancer sans.",
+                "Pour couper les notifications pendant la session, Android demande d'autoriser Snotch à régler Ne pas déranger. Vous pouvez aussi lancer sans."))
             .setPositiveButton("Autoriser") { _, _ -> Pomodoro.openDndSettings(this) }
-            .setNegativeButton("Lancer sans") { _, _ -> Pomodoro.start(this, store); render() }
+            .setNegativeButton("Lancer sans") { _, _ -> Pomodoro.start(this, store, minutes); render() }
             .show()
     }
 
@@ -268,7 +257,7 @@ class MainActivity : Activity() {
         val focus = Rules.focusActive(store)
         val status = when {
             none -> tv("Crée une règle pour choisir les applis à surveiller.", "Créez une règle pour choisir les applications à surveiller.")
-            focus -> "Concentration en cours jusqu'à ${Rules.clock(store.focusUntil)} : les applis choisies sont bloquées."
+            focus -> "Concentration en cours jusqu'à ${Rules.clock(store.focusUntil)} : tout est fermé sauf les applis autorisées."
             else -> null
         }
         if (status != null) col.text(status, 15f, Ui.MUTED, top = 16)

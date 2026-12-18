@@ -6,21 +6,24 @@ import android.content.Intent
 import android.provider.Settings
 
 /**
- * Le pomodoro : pendant la phase de concentration, plus aucune notification (Ne pas déranger)
+ * Une session de concentration, pomodoro (suivi d'une pause) ou bloc de 50 min à 2 h : pendant la session, plus aucune notification (Ne pas déranger)
  * et plus aucune autre appli que celles qu'on laisse passer. On n'en sort qu'en l'arrêtant,
  * après un avertissement (écran de blocage ou onglet Concentration).
  */
 object Pomodoro {
 
-    /** Une phase de concentration lancée en pomodoro est en cours. */
-    fun active(store: Store): Boolean =
-        store.pomoEnd != 0L && store.focusUntil == store.pomoEnd && store.pomoEnd > System.currentTimeMillis()
+    /** Une session de concentration est en cours, pomodoro ou bloc. */
+    fun active(store: Store): Boolean = store.focusUntil > System.currentTimeMillis()
 
-    fun start(ctx: Context, store: Store) {
+    /** La session en cours est un pomodoro (une pause suivra), pas un bloc d'une traite. */
+    fun isPomodoro(store: Store): Boolean = store.pomoEnd != 0L && store.pomoEnd == store.focusUntil
+
+    /** Lance un pomodoro ([minutes] null : la durée réglée) ou un bloc de [minutes] sans pause. */
+    fun start(ctx: Context, store: Store, minutes: Int? = null) {
         val now = System.currentTimeMillis()
         store.focusStart = now
-        store.focusUntil = now + store.pomoFocusMin * 60_000L
-        store.pomoEnd = store.focusUntil
+        store.focusUntil = now + (minutes ?: store.pomoFocusMin) * 60_000L
+        store.pomoEnd = if (minutes == null) store.focusUntil else 0
         sync(ctx)
     }
 
@@ -32,15 +35,16 @@ object Pomodoro {
         sync(ctx)
     }
 
-    /** Applis qu'un pomodoro laisse ouvertes : accueil, système, claviers, Réglages, et téléphone/SMS si réglé ainsi. */
+    /** Applis qu'une session laisse ouvertes : accueil, système, claviers, Réglages, et téléphone/SMS si réglé ainsi. */
     private fun allowed(ctx: Context, store: Store): Set<String> =
         Apps.essentials(ctx, calls = store.pomoCalls) + store.pomoAllowed
 
     /** null = autorisé. Sinon la phrase affichée sur l'écran de blocage. */
     fun blockReason(ctx: Context, store: Store, pkg: String): String? {
         if (!active(store) || pkg in allowed(ctx, store)) return null
-        return ctx.tv("Pomodoro en cours jusqu'à ${Rules.clock(store.pomoEnd)}. Ça peut attendre.",
-            "Pomodoro en cours jusqu'à ${Rules.clock(store.pomoEnd)}. Cela peut attendre.")
+        val what = if (isPomodoro(store)) "Pomodoro" else "Concentration"
+        return ctx.tv("$what en cours jusqu'à ${Rules.clock(store.focusUntil)}. Ça peut attendre.",
+            "$what en cours jusqu'à ${Rules.clock(store.focusUntil)}. Cela peut attendre.")
     }
 
     // --- Ne pas déranger ---
