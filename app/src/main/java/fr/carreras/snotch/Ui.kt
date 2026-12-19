@@ -80,19 +80,18 @@ object Ui {
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
 
     /**
-     * En-tête fixe : flèche de retour dans un cadre à gauche, titre à côté, et si besoin
+     * En-tête fixe : flèche de retour nue à gauche, titre à côté, et si besoin
      * une action (ex. Enregistrer) à droite. [onBack] remplace le simple finish().
      */
     fun Activity.backBar(title: String? = null, action: Pair<String, () -> Unit>? = null, onBack: (() -> Unit)? = null): View {
         val arrow = TextView(this).apply {
             text = "←"
-            textSize = 26f
+            textSize = 30f
             typeface = BODY_BOLD
             setTextColor(INK)
             gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                cornerRadius = dp(6).toFloat(); setColor(Ui.FIELD); setStroke(dp(1), INK)
-            }
+            val tv = TypedValue()
+            if (theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true)) setBackgroundResource(tv.resourceId)
             contentDescription = "Retour"
             setOnClickListener { onBack?.invoke() ?: finish() }
         }
