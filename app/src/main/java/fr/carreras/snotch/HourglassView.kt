@@ -49,23 +49,10 @@ class HourglassView(ctx: Context) : View(ctx) {
         textAlign = Paint.Align.CENTER; typeface = Ui.BODY_BOLD; letterSpacing = 0.1f
     }
 
-    /**
-     * Avancement de la session, de 0 (tout en haut) à 1 (tout en bas), par crans :
-     * un cran par minute, au plus [MAX_STEPS] sur la durée totale (une session de 2 h tombe par crans de 4 min).
-     * Le sable glisse jusqu'au cran suivant en un instant, puis reste immobile.
-     */
+    /** Avancement de la session, de 0 (tout en haut) à 1 (tout en bas), continu : le sable coule en permanence. */
     fun progress(now: Long = System.currentTimeMillis()): Float {
         if (!running) return 0f
-        val total = end - start
-        val steps = (total / 60_000L).toInt().coerceIn(1, MAX_STEPS)
-        val stepMs = total.toFloat() / steps
-        val elapsed = (now - start).coerceIn(0, total).toFloat()
-        val n = (elapsed / stepMs).toInt().coerceAtMost(steps)
-        if (n >= steps) return 1f
-        val glide = ((elapsed - n * stepMs) / GLIDE_MS).coerceIn(0f, 1f)
-        val ease = 1f - (1f - glide) * (1f - glide)
-        val from = if (n == 0) 0f else (n - 1f) / steps
-        return from + ease * (n.toFloat() / steps - from)
+        return ((now - start).toFloat() / (end - start)).coerceIn(0f, 1f)
     }
 
     override fun onMeasure(w: Int, h: Int) {
@@ -93,8 +80,8 @@ class HourglassView(ctx: Context) : View(ctx) {
         fill.color = sandColor
         val top = 14f + (116f - 14f) * p
         if (p < 1f) c.drawRect(-10f, top, 122f, 118f, fill)
+        val h = 104f * p
         if (p > 0f) {
-            val h = 104f * p
             sand.reset()
             sand.moveTo(-10f, 232f)
             sand.lineTo(-10f, 232f - h * 0.35f)
@@ -103,11 +90,11 @@ class HourglassView(ctx: Context) : View(ctx) {
             sand.lineTo(122f, 232f)
             sand.close()
             c.drawPath(sand, fill)
-            if (p < 1f) {
-                stream.color = sandColor
-                stream.pathEffect = DashPathEffect(floatArrayOf(7f, 6f), -((now / 12) % 13).toFloat())
-                c.drawLine(56f, 116f, 56f, 232f - h, stream)
-            }
+        }
+        if (running && p < 1f) {
+            stream.color = sandColor
+            stream.pathEffect = DashPathEffect(floatArrayOf(7f, 6f), -((now / 12) % 13).toFloat())
+            c.drawLine(56f, 116f, 56f, 232f - h, stream)
         }
         c.restore()
         line.color = Ui.INK
@@ -130,11 +117,6 @@ class HourglassView(ctx: Context) : View(ctx) {
                 postInvalidateDelayed(50)
             }
         }
-    }
-
-    private companion object {
-        const val MAX_STEPS = 30
-        const val GLIDE_MS = 700f
     }
 
     private fun clock(sec: Long): String = "%02d:%02d".format(sec / 60, sec % 60)
