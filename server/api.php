@@ -230,6 +230,34 @@ switch ($action) {
         event($db, $m, mb_substr($text, 0, 160));
         out(status($db, $m, $day));
 
+    case 'icons_put':
+        // Icônes (PNG en base64, 8 ko au plus) des applis que ce membre fait compter ; ce sont des icônes
+        // publiques d'applis, rangées par nom et partagées dans le groupe.
+        $m = member($db, $in);
+        $n = 0;
+        foreach ((array)($in['icons'] ?? []) as $name => $png) {
+            if (++$n > 40) break;
+            $key = mb_strtolower(clean((string)$name, 80));
+            if ($key === '' || !is_string($png) || strlen($png) > 8000 || !preg_match('/^[A-Za-z0-9+\/=]+$/', $png)) continue;
+            $db->prepare('DELETE FROM sn_icons WHERE group_code = ? AND name_key = ?')->execute([$m['group_code'], $key]);
+            $db->prepare('INSERT INTO sn_icons (group_code, name_key, png, updated_at) VALUES (?, ?, ?, ?)')
+               ->execute([$m['group_code'], $key, $png, time()]);
+        }
+        out(['ok' => true]);
+
+    case 'icons_get':
+        $m = member($db, $in);
+        $icons = [];
+        $q = $db->prepare('SELECT png FROM sn_icons WHERE group_code = ? AND name_key = ?');
+        $n = 0;
+        foreach ((array)($in['names'] ?? []) as $name) {
+            if (++$n > 40) break;
+            $key = mb_strtolower(clean((string)$name, 80));
+            $q->execute([$m['group_code'], $key]);
+            if ($png = $q->fetchColumn()) $icons[(string)$name] = $png;
+        }
+        out(['icons' => (object)$icons]);
+
     case 'leave':
         $m = member($db, $in);
         // Le prénom disparaît aussi de l'historique d'activité.

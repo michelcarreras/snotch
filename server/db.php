@@ -69,3 +69,9 @@ try {
     $db->exec("ALTER TABLE sn_members ADD COLUMN scope VARCHAR(10) NOT NULL DEFAULT ''");
     $db->exec("ALTER TABLE sn_members ADD COLUMN apps VARCHAR(2000) NOT NULL DEFAULT ''");
 }
+
+// 1.7 : icônes des applis choisies, envoyées par le téléphone de chaque membre (petits PNG), pour que
+// les autres les voient même s'ils n'ont pas l'appli. Rangées par groupe et par nom d'appli.
+$db->exec('CREATE TABLE IF NOT EXISTS sn_icons (
+    group_code VARCHAR(8) NOT NULL, name_key VARCHAR(80) NOT NULL, png TEXT NOT NULL, updated_at INT NOT NULL,
+    PRIMARY KEY (group_code, name_key))');

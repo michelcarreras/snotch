@@ -81,7 +81,7 @@ object MemberBars {
     /** Libellé d'appli → paquet installé ici, pour retrouver l'icône d'une appli d'un autre membre. */
     @Volatile private var byLabel: Map<String, String>? = null
 
-    private fun pkgFor(ctx: Context, label: String): String? {
+    fun pkgFor(ctx: Context, label: String): String? {
         val map = byLabel ?: Apps.launchable(ctx).associate { it.label.lowercase() to it.pkg }.also { byLabel = it }
         return map[label.lowercase()]
     }
@@ -96,10 +96,11 @@ object MemberBars {
      * [limitMin] est le temps total du groupe, c'est le bout droit des barres.
      * [extra] ajoute une ligne sous chaque membre (craquages, choix d'applis).
      */
-    fun add(col: LinearLayout, st: JSONObject, limitMin: Int, maxIcons: Int, extra: ((JSONObject, Boolean) -> String?)? = null) {
+    fun add(col: LinearLayout, st: JSONObject, limitMin: Int, maxIcons: Int, missing: ((List<String>) -> Unit)? = null, extra: ((JSONObject, Boolean) -> String?)? = null) {
         val ctx = col.context
         val members = st.optJSONArray("members") ?: return
         val me = st.optString("me")
+        val lost = mutableSetOf<String>()
         val sorted = (0 until members.length()).map { members.getJSONObject(it) }
             .sortedByDescending { it.optInt("minutes") }
         for (m in sorted) {
@@ -122,21 +123,23 @@ object MemberBars {
                 .apply { topMargin = ctx.dp(6) })
 
             val names = appNames(m)
-            if (names.isNotEmpty() && m.optString("scope") != GroupRef.SCOPE_ALL) icons(col, names, maxIcons)
+            if (names.isNotEmpty() && m.optString("scope") != GroupRef.SCOPE_ALL) icons(col, names, maxIcons, lost)
             extra?.invoke(m, mine)?.let { line ->
                 col.addView(TextView(ctx).apply { text = line; textSize = 14f; setTextColor(Ui.MUTED) },
                     LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                         .apply { topMargin = ctx.dp(6) })
             }
         }
+        if (lost.isNotEmpty()) missing?.invoke(lost.toList())
     }
 
-    private fun icons(col: LinearLayout, names: List<String>, max: Int) {
+    private fun icons(col: LinearLayout, names: List<String>, max: Int, lost: MutableSet<String>) {
         val ctx = col.context
         val line = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val size = ctx.dp(22)
         for (n in names.take(max)) {
-            val d = pkgFor(ctx, n)?.let { Apps.icon(ctx, it) }
+            val d = pkgFor(ctx, n)?.let { Apps.icon(ctx, it) } ?: GroupIcons.cached(ctx, n)
+            if (d == null) lost += n
             val v: View = if (d != null) ImageView(ctx).apply { setImageDrawable(d) } else TextView(ctx).apply {
                 text = n.take(1).uppercase(); textSize = 11f; gravity = Gravity.CENTER
                 setTextColor(Ui.PAPER); typeface = Typeface.DEFAULT_BOLD
