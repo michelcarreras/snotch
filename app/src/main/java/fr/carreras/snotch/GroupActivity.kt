@@ -174,6 +174,7 @@ class GroupActivity : Activity() {
         val texts = column()
         texts.text(g.name, 17f, Ui.INK, Ui.BODY_BOLD)
         texts.text(summary(g), 14f, Ui.MUTED, top = 2)
+        g.st?.let { MemberBars.add(texts, it, g.limitMin, maxIcons = 5) }
         r.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
         r.addView(TextView(this).apply { text = "›"; textSize = 24f; setTextColor(Ui.MUTED) })
         box.addView(r)
@@ -233,28 +234,12 @@ class GroupActivity : Activity() {
         inviteSection(col, ref)
 
         col.label("Membres")
-        if (members != null) {
-            val me = st.optString("me")
-            val sorted = (0 until members.length()).map { members.getJSONObject(it) }
-                .sortedByDescending { it.optInt("minutes") }
-            for (m in sorted) {
-                val r = row().apply { setPadding(0, dp(10), 0, 0) }
-                val n = TextView(this).apply {
-                    text = m.optString("name") + if (m.optString("id") == me) tv(" (toi)", " (vous)") else ""
-                    textSize = 16f; setTextColor(Ui.INK)
-                }
-                r.addView(n, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                val t = TextView(this).apply {
-                    val n = m.optInt("craved")
-                    text = "${m.optInt("minutes")} min" + if (n > 0) " · $n craquage${if (n > 1) "s" else ""}" else ""
-                    textSize = 16f; setTextColor(Ui.MUTED)
-                    gravity = Gravity.END; fontFeatureSettings = "tnum"
-                }
-                r.addView(t)
-                col.addView(r)
-                val mine = m.optString("id") == me
-                memberScope(m, mine)?.let { col.text(it, 14f, Ui.MUTED, top = 2) }
-            }
+        MemberBars.add(col, st, limit, maxIcons = 10) { m, mine ->
+            val n = m.optInt("craved")
+            val craved = if (n > 0) "$n craquage${if (n > 1) "s" else ""}" else null
+            val scope = memberScope(m, mine)
+            // Les icônes montrent les applis ; le texte reste pour les noms que cet appareil ne connaît pas.
+            listOfNotNull(craved, scope).joinToString(" · ").ifEmpty { null }
         }
 
         if (!Notif.allowed(this)) {
