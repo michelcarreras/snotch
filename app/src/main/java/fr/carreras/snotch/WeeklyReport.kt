@@ -57,7 +57,7 @@ object WeeklyReport {
         if (!store.weeklyReport) return
         val key = Store.dayKey(Store.startOfDay())
         if (store.lastReportDay == key) return
-        if (!Usage.hasPermission(ctx) || !Notif.allowed(ctx)) return
+        if (!Usage.available(ctx) || !Notif.allowed(ctx)) return
         if (Build.VERSION.SDK_INT >= 33 &&
             ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         History.update(ctx, force = true)

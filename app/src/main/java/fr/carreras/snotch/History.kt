@@ -26,7 +26,7 @@ object History {
     /** Remet à jour les 7 derniers jours (au plus toutes les 10 min, sauf [force]). */
     @Synchronized
     fun update(ctx: Context, force: Boolean = false) {
-        if (!Usage.hasPermission(ctx)) return
+        if (!Usage.available(ctx)) return
         val now = System.currentTimeMillis()
         if (!force && now - lastUpdate < EVERY) return
         lastUpdate = now
@@ -89,7 +89,7 @@ object History {
     fun streak(ctx: Context): Int? {
         val store = Store(ctx)
         val rules = limited(store)
-        if (rules.isEmpty() || !Usage.hasPermission(ctx)) return null
+        if (rules.isEmpty() || !Usage.available(ctx)) return null
         update(ctx)
         val usage = Usage.today(ctx)
         if (rules.any { over(ctx, it, usage) }) return 0

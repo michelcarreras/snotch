@@ -14,7 +14,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * Accueil du premier lancement, en trois écrans : objectif, applis, autorisations.
+ * Accueil du premier lancement, en trois écrans : objectif, applis, autorisations (obligatoires d'abord, facultatives ensuite).
  * On peut le revoir depuis les Paramètres.
  */
 class OnboardingActivity : Activity() {
@@ -143,15 +143,20 @@ class OnboardingActivity : Activity() {
         checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     private fun permissionsScreen(col: LinearLayout) {
-        col.title("Les autorisations")
+        val required = Guard.steps(this)
+        col.title(if (required.size == 1) "Une autorisation" else "Les autorisations")
         col.text(
-            tv("Android demande ton accord pour chacune. Voilà à quoi elles servent.",
-                "Android demande votre accord pour chacune. Voici à quoi elles servent."),
+            if (required.size == 1)
+                tv("C'est la seule obligatoire. Android te demandera de confirmer dans ses réglages.",
+                    "C'est la seule obligatoire. Android vous demandera de confirmer dans ses réglages.")
+            else
+                tv("Android demande ton accord pour chacune. Voilà à quoi elles servent.",
+                    "Android demande votre accord pour chacune. Voici à quoi elles servent."),
             16f, Ui.MUTED, top = 10
         )
-        val steps = Guard.steps(this) + Step(
-            tv("Les notifications t'apportent le bilan du dimanche soir et, si tu rejoins un groupe, te disent quand quelqu'un craque. Facultatif.",
-                "Les notifications vous apportent le bilan du dimanche soir et, si vous rejoignez un groupe, vous disent quand quelqu'un craque. Facultatif."),
+        val notifications = Step(
+            tv("Notifications : le bilan du dimanche soir et, si tu rejoins un groupe, quand quelqu'un craque.",
+                "Notifications : le bilan du dimanche soir et, si vous rejoignez un groupe, quand quelqu'un craque."),
             "Autoriser les notifications", notificationsGranted()
         ) {
             if (Build.VERSION.SDK_INT >= 33) {
@@ -166,26 +171,32 @@ class OnboardingActivity : Activity() {
                 }
             }
         }
-        steps.forEach { step ->
+        val optional = Guard.extras(this) + notifications
+        val firstMissing = (required + optional).firstOrNull { !it.done }
+        fun show(step: Step) {
             col.text(step.text, 15f, top = 20)
             if (step.done) {
                 col.text("✓  " + "Accordée", 15f, Ui.OK, Ui.BODY_BOLD, 6)
             } else {
-                col.wideButton(step.button, primary = step === steps.first { !it.done }, top = 8) {
+                col.wideButton(step.button, primary = step === firstMissing, top = 8) {
                     runCatching { step.open(this) }.onFailure {
                         startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
                     }
                 }
             }
         }
-        if (!Usage.hasPermission(this)) {
+        required.forEach(::show)
+        col.label("Facultatif", 28)
+        optional.forEach(::show)
+        val ready = Guard.ready(this)
+        if (!ready) {
             col.text(
                 tv("Tu peux passer cette étape : Snotch s'ouvrira avec un bandeau qui te proposera de l'activer plus tard.",
                     "Vous pouvez passer cette étape : Snotch s'ouvrira avec un bandeau qui vous proposera de l'activer plus tard."),
                 14f, Ui.MUTED, top = 24
             )
         }
-        nav(col, if (Usage.hasPermission(this)) "Terminer" else "Terminer quand même") { finishOnboarding() }
+        nav(col, if (ready) "Terminer" else "Terminer quand même") { finishOnboarding() }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {

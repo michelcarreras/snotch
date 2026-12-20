@@ -24,21 +24,22 @@ L'identifiant de l'appli est `fr.carreras.snotch` depuis le passage au nom Snotc
 
 Au premier lancement, l'appli liste ce qu'il faut autoriser. Ce n'est pas la même chose selon la variante.
 
-**Play Store** (deux autorisations) :
+**Play Store** (une autorisation) :
 
-1. **Accès aux données d'utilisation**, pour mesurer le temps passé.
-2. **Service d'accessibilité**, pour voir quelle appli s'ouvre et afficher l'écran de blocage. L'appli explique d'abord ce qu'il fait et demande l'accord, comme Google l'exige. Le service ne reçoit que les changements de fenêtre, sans accès au contenu de l'écran.
+1. **Service d'accessibilité**, pour voir quelle appli s'ouvre, afficher l'écran de blocage et compter le temps passé. L'appli explique d'abord ce qu'il fait et demande l'accord, comme Google l'exige. Le service ne reçoit que les changements de fenêtre, sans accès au contenu de l'écran. Il tient un journal local (`Journal.kt`, gardé 9 jours) des applis passées au premier plan.
+
+L'accès aux données d'utilisation devient facultatif (Paramètres > Blocage) : avec lui, Snotch lit les chiffres d'Android au lieu de son journal et montre aussi le temps d'avant l'installation.
 
 Les notifications ne sont demandées qu'en rejoignant un groupe, pour ses alertes.
 
-**GitHub** (quatre autorisations) :
+**GitHub** (deux autorisations obligatoires, deux facultatives) :
 
 1. **Accès aux données d'utilisation**, pour savoir quelle appli est ouverte et mesurer le temps passé.
 2. **Affichage par-dessus les autres applis**, pour faire passer l'écran de blocage devant.
-3. **Installation d'applis**, pour les mises à jour automatiques.
-4. **Batterie sans restriction**, pour que le téléphone ne coupe pas Snotch (utile sur realme, OPPO, Xiaomi…).
+3. **Installation d'applis** (facultatif), pour les mises à jour automatiques.
+4. **Batterie sans restriction** (facultatif), pour que le téléphone ne coupe pas Snotch (utile sur realme, OPPO, Xiaomi…).
 
-La variante GitHub n'utilise pas le service d'accessibilité : installée par APK, Android grise cette option (« paramètres restreints ») et Play Protect peut bloquer l'installation. Elle affiche une notification discrète « Snotch surveille tes applis », exigée par Android pour son service de premier plan. On peut la masquer dans les réglages de notification de l'appli.
+La variante GitHub n'utilise pas le service d'accessibilité : installée par APK, Android grise cette option (« paramètres restreints ») et Play Protect peut bloquer l'installation. Depuis Android 15, les données d'utilisation et l'affichage par-dessus sont restreints de la même façon : Infos de l'appli, menu ⋮, « Autoriser les paramètres restreints ». L'accueil le rappelle. Pour des amis, mieux vaut la version Play (test fermé). Elle affiche une notification discrète « Snotch surveille tes applis », exigée par Android pour son service de premier plan. On peut la masquer dans les réglages de notification de l'appli.
 
 ## Mises à jour
 

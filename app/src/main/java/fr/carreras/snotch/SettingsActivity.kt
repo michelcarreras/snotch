@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.graphics.Color
 import android.view.View
 import android.widget.Button
@@ -21,6 +22,11 @@ class SettingsActivity : Activity() {
         super.onCreate(savedInstanceState)
         store = Store(this)
         tab = savedInstanceState?.getInt("tab") ?: 0
+    }
+
+    /** Aussi au retour des réglages d'Android : une autorisation facultative a pu changer. */
+    override fun onResume() {
+        super.onResume()
         render()
     }
 
@@ -114,6 +120,17 @@ class SettingsActivity : Activity() {
             tv("Dimanche vers 19 h, une notification résume ta semaine : temps d'écran, évolution, appli la plus utilisée, craquages. Tout reste sur ton téléphone.",
                 "Dimanche vers 19 h, une notification résume votre semaine : temps d'écran, évolution, application la plus utilisée, craquages. Tout reste sur votre téléphone.")
         ) { store.weeklyReport = it; WeeklyReport.schedule(this, force = true); if (it && !Notif.allowed(this)) Notif.ask(this) }
+
+        col.label("Autorisations facultatives")
+        Guard.extras(this).forEach { step ->
+            col.text(step.text, 14f, Ui.MUTED, top = 10)
+            if (step.done) col.text("✓  Accordée", 14f, Ui.OK, Ui.BODY_BOLD, 4)
+            else col.wideButton(step.button, top = 8) {
+                runCatching { step.open(this) }.onFailure {
+                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                }
+            }
+        }
     }
 
     private fun groupe(col: LinearLayout) {

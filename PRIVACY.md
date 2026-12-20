@@ -34,16 +34,16 @@ Si tu n'as plus l'appli ou si le serveur n'a pas répondu, écris à contactsnot
 
 ## Service d'accessibilité
 
-La version distribuée sur Google Play utilise l'API AccessibilityService d'Android pour une seule fonction : détecter quelle appli passe au premier plan, afin d'afficher l'écran de blocage quand une règle choisie par l'utilisateur s'applique.
+La version distribuée sur Google Play utilise l'API AccessibilityService d'Android pour détecter quelle appli passe au premier plan, afin d'afficher l'écran de blocage quand une règle choisie par l'utilisateur s'applique, et pour compter le temps passé sur chaque appli quand l'accès aux données d'utilisation n'est pas accordé.
 
-- Le service reçoit uniquement les changements de fenêtre et n'en garde que le nom de l'appli (par exemple `com.instagram.android`).
+- Le service reçoit uniquement les changements de fenêtre et n'en garde que le nom de l'appli (par exemple `com.instagram.android`) et l'heure. Ce journal reste dans l'appli, sur le téléphone, et s'efface au bout de 9 jours ; seuls les totaux par jour sont gardés plus longtemps.
 - Il n'a pas accès au contenu de l'écran (`canRetrieveWindowContent` désactivé) : il ne lit ni texte, ni saisie, ni messages, ni mots de passe.
 - Ce nom d'appli reste sur le téléphone, y compris en mode groupe : le groupe ne reçoit que les noms des applis que l'utilisateur a lui-même choisi de faire compter, jamais celle qui est ouverte.
 - L'appli explique cet usage et demande l'accord de l'utilisateur avant d'ouvrir les réglages d'accessibilité. Le service se désactive à tout moment dans Réglages > Accessibilité, et l'appli ne bloque jamais sa désinstallation.
 
 ## Autorisations
 
-- Accès aux données d'utilisation : mesurer le temps passé sur chaque appli.
+- Accès aux données d'utilisation : mesurer le temps passé sur chaque appli (facultatif dans la version Google Play, où le service d'accessibilité s'en charge).
 - Service d'accessibilité (version Google Play) : voir ci-dessus.
 - Affichage par-dessus les autres applis (version GitHub uniquement) : faire passer l'écran de blocage devant l'appli bloquée.
 - Notifications : les alertes du groupe, et la notification permanente du service dans la version GitHub.
