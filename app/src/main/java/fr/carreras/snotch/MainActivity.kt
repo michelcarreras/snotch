@@ -33,7 +33,7 @@ class MainActivity : Activity() {
         if (intent.getBooleanExtra(EXTRA_WEEK, false)) stats.week = true
         // Avant l'accueil, c'est lui qui demande les autorisations, notifications comprises.
         // Qui a déjà donné l'accès aux données d'usage avait déjà installé l'appli : pas d'accueil.
-        if (!store.onboarded && Usage.hasPermission(this)) store.onboarded = true
+        if (!store.onboarded && Usage.available(this)) store.onboarded = true
         // Une seule demande au lancement ; ensuite l'écran Groupe propose de les réactiver.
         if (store.onboarded && (Guard.NOTIFICATIONS_AT_START || store.inGroup) && !store.notifAsked) Notif.ask(this)
     }
@@ -375,10 +375,12 @@ class MainActivity : Activity() {
         val steps = Guard.steps(this).filter { !it.done }
         if (steps.isEmpty()) return
 
-        if (!Usage.hasPermission(this)) {
+        if (!Usage.available(this)) {
             col.text(
-                tv("Snotch ne mesure pas encore ton temps : autorise l'accès aux données d'utilisation pour qu'il puisse bloquer tes applis.",
-                    "Snotch ne mesure pas encore votre temps : autorisez l'accès aux données d'utilisation pour qu'il puisse bloquer vos applications."),
+                if (steps.size == 1) tv("Snotch ne mesure pas encore ton temps et ne bloque rien : il lui manque l'autorisation ci-dessous.",
+                    "Snotch ne mesure pas encore votre temps et ne bloque rien : il lui manque l'autorisation ci-dessous.")
+                else tv("Snotch ne mesure pas encore ton temps et ne bloque rien : il lui manque les autorisations ci-dessous.",
+                    "Snotch ne mesure pas encore votre temps et ne bloque rien : il lui manque les autorisations ci-dessous."),
                 15f, Ui.ACCENT, Ui.BODY_BOLD, 12
             )
         }

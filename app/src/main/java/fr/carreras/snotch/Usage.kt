@@ -1,12 +1,19 @@
 package fr.carreras.snotch
 
+import android.app.Activity
 import android.app.AppOpsManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.os.Process
 
-/** Temps passé par appli depuis minuit, calculé à partir des événements premier plan / arrière-plan. */
+/**
+ * Temps passé par appli depuis minuit, à partir des événements premier plan / arrière-plan d'Android,
+ * ou du [Journal] tenu par Snotch quand il n'a pas l'accès aux données d'utilisation.
+ */
 object Usage {
 
     @Volatile private var cache: Map<String, Long> = emptyMap()
@@ -19,6 +26,13 @@ object Usage {
             AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.packageName
         )
         return mode == AppOpsManager.MODE_ALLOWED
+    }
+
+    /** Page de Snotch dans « Accès aux données d'utilisation » quand Android le permet, sinon la liste. */
+    fun openSettings(activity: Activity) {
+        val direct = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:${activity.packageName}"))
+        if (runCatching { activity.startActivity(direct) }.isSuccess) return
+        activity.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
     }
 
     /** ms au premier plan aujourd'hui, par nom de paquet. Mis en cache 15 s. */
@@ -38,22 +52,45 @@ object Usage {
      * Temps au premier plan réparti dans les tranches délimitées par bounds (n+1 bornes pour n tranches).
      * pkg = une seule appli ; sinon toutes, sauf celles de skip.
      */
-    @Suppress("DEPRECATION")
     fun buckets(ctx: Context, bounds: LongArray, pkg: String?, skip: Set<String>): LongArray {
         val out = LongArray(bounds.size - 1)
         val to = minOf(System.currentTimeMillis(), bounds.last())
         if (to <= bounds.first()) return out
-        fun add(start: Long, end: Long) {
-            for (i in out.indices) {
-                val a = maxOf(start, bounds[i]); val b = minOf(end, bounds[i + 1])
-                if (b > a) out[i] += b - a
+        intervals(ctx, bounds.first(), to) { p, start, end ->
+            if (if (pkg != null) p == pkg else p !in skip) {
+                for (i in out.indices) {
+                    val a = maxOf(start, bounds[i]); val b = minOf(end, bounds[i + 1])
+                    if (b > a) out[i] += b - a
+                }
             }
         }
+        return out
+    }
+
+    private fun compute(ctx: Context, from: Long, to: Long): Map<String, Long> {
+        val total = HashMap<String, Long>()
+        intervals(ctx, from, to) { p, start, end -> total[p] = (total[p] ?: 0L) + (end - start) }
+        return total
+    }
+
+    /**
+     * Snotch connaît le temps passé : par les données d'utilisation d'Android si elles sont autorisées,
+     * sinon par son propre [Journal] (variante Play, service d'accessibilité activé).
+     */
+    fun available(ctx: Context) = hasPermission(ctx) || Guard.measuresItself(ctx)
+
+    /** Chaque moment passé sur une appli entre from et to, depuis la meilleure source disponible. */
+    private fun intervals(ctx: Context, from: Long, to: Long, add: (String, Long, Long) -> Unit) {
+        if (hasPermission(ctx)) system(ctx, from, to, add) else Journal.intervals(ctx, from, to, add)
+    }
+
+    /** Moments d'usage lus dans les événements premier plan / arrière-plan d'Android. */
+    @Suppress("DEPRECATION")
+    private fun system(ctx: Context, from: Long, to: Long, add: (String, Long, Long) -> Unit) {
         val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-        val events = usm.queryEvents(bounds.first(), to) ?: return out
+        val events = usm.queryEvents(from, to) ?: return
         val open = HashMap<String, Long>()
         val e = UsageEvents.Event()
-        fun wanted(p: String) = if (pkg != null) p == pkg else p !in skip
         while (events.hasNextEvent()) {
             events.getNextEvent(e)
             val p = e.packageName ?: continue
@@ -61,45 +98,16 @@ object Usage {
                 UsageEvents.Event.MOVE_TO_FOREGROUND -> if (!open.containsKey(p)) open[p] = e.timeStamp
                 UsageEvents.Event.MOVE_TO_BACKGROUND -> {
                     val start = open.remove(p) ?: continue
-                    if (wanted(p)) add(start, e.timeStamp)
-                }
-                SCREEN_NON_INTERACTIVE -> {
-                    for ((q, start) in open) if (wanted(q)) add(start, e.timeStamp)
-                    open.clear()
-                }
-            }
-        }
-        for ((q, start) in open) if (wanted(q)) add(start, to)
-        return out
-    }
-
-    @Suppress("DEPRECATION")
-    private fun compute(ctx: Context, from: Long, to: Long): Map<String, Long> {
-        val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-        val events = usm.queryEvents(from, to) ?: return emptyMap()
-        val open = HashMap<String, Long>()
-        val total = HashMap<String, Long>()
-        val e = UsageEvents.Event()
-        while (events.hasNextEvent()) {
-            events.getNextEvent(e)
-            val pkg = e.packageName ?: continue
-            when (e.eventType) {
-                UsageEvents.Event.MOVE_TO_FOREGROUND -> {
-                    if (!open.containsKey(pkg)) open[pkg] = e.timeStamp
-                }
-                UsageEvents.Event.MOVE_TO_BACKGROUND -> {
-                    val start = open.remove(pkg) ?: continue
-                    total[pkg] = (total[pkg] ?: 0L) + (e.timeStamp - start)
+                    add(p, start, e.timeStamp)
                 }
                 // écran éteint : tout ce qui était ouvert s'arrête
                 SCREEN_NON_INTERACTIVE -> {
-                    for ((p, start) in open) total[p] = (total[p] ?: 0L) + (e.timeStamp - start)
+                    for ((q, start) in open) add(q, start, e.timeStamp)
                     open.clear()
                 }
             }
         }
-        for ((p, start) in open) total[p] = (total[p] ?: 0L) + (to - start)
-        return total
+        for ((q, start) in open) add(q, start, to)
     }
 
     private const val SCREEN_NON_INTERACTIVE = 16
