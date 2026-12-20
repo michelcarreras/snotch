@@ -122,14 +122,14 @@ class GroupActivity : Activity() {
                 tv(
                     "Snotch enverra au serveur de Snotch :\n\n" +
                         "• ton prénom, et le nom du groupe et ses règles si tu le crées ou les modifies ;\n" +
-                        "• le nom des applis que tu fais compter dans le groupe, pour que les autres sachent ce que tu limites ;\n" +
+                        "• le nom des applis que tu fais compter dans le groupe, et leurs icônes, pour que les autres sachent ce que tu limites ;\n" +
                         "• chaque jour, ton temps total sur ces applis et le nombre de fois où tu as forcé un blocage.\n\n" +
                         "Jamais le temps passé sur une appli en particulier.\n\n" +
                         "L'envoi continue en arrière-plan tant que tu restes dans le groupe. " +
                         "Les autres membres et l'éditeur de Snotch qui héberge le serveur voient ces informations.",
                     "Snotch enverra au serveur de Snotch :\n\n" +
                         "• votre prénom, et le nom du groupe et ses règles si vous le créez ou les modifiez ;\n" +
-                        "• le nom des applications que vous faites compter dans le groupe, pour que les autres sachent ce que vous limitez ;\n" +
+                        "• le nom des applications que vous faites compter dans le groupe, et leurs icônes, pour que les autres sachent ce que vous limitez ;\n" +
                         "• chaque jour, votre temps total sur ces applications et le nombre de fois où vous avez forcé un blocage.\n\n" +
                         "Jamais le temps passé sur une application en particulier.\n\n" +
                         "L'envoi continue en arrière-plan tant que vous restez dans le groupe. " +
@@ -174,10 +174,18 @@ class GroupActivity : Activity() {
         val texts = column()
         texts.text(g.name, 17f, Ui.INK, Ui.BODY_BOLD)
         texts.text(summary(g), 14f, Ui.MUTED, top = 2)
+        g.st?.let { MemberBars.add(texts, it, g.limitMin, maxIcons = 5, missing = { l -> fetchIcons(g, l) }) }
         r.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
         r.addView(TextView(this).apply { text = "›"; textSize = 24f; setTextColor(Ui.MUTED) })
         box.addView(r)
         col.addCard(box)
+    }
+
+    /** Récupère les icônes des applis des autres membres, puis redessine l'écran si certaines sont arrivées. */
+    private fun fetchIcons(g: GroupRef, labels: List<String>) {
+        GroupIcons.fetch(this, store, g.token, labels) { got ->
+            if (got && !isFinishing && !isDestroyed && editing == null) render()
+        }
     }
 
     private fun summary(g: GroupRef): String {
@@ -233,28 +241,12 @@ class GroupActivity : Activity() {
         inviteSection(col, ref)
 
         col.label("Membres")
-        if (members != null) {
-            val me = st.optString("me")
-            val sorted = (0 until members.length()).map { members.getJSONObject(it) }
-                .sortedByDescending { it.optInt("minutes") }
-            for (m in sorted) {
-                val r = row().apply { setPadding(0, dp(10), 0, 0) }
-                val n = TextView(this).apply {
-                    text = m.optString("name") + if (m.optString("id") == me) tv(" (toi)", " (vous)") else ""
-                    textSize = 16f; setTextColor(Ui.INK)
-                }
-                r.addView(n, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                val t = TextView(this).apply {
-                    val n = m.optInt("craved")
-                    text = "${m.optInt("minutes")} min" + if (n > 0) " · $n craquage${if (n > 1) "s" else ""}" else ""
-                    textSize = 16f; setTextColor(Ui.MUTED)
-                    gravity = Gravity.END; fontFeatureSettings = "tnum"
-                }
-                r.addView(t)
-                col.addView(r)
-                val mine = m.optString("id") == me
-                memberScope(m, mine)?.let { col.text(it, 14f, Ui.MUTED, top = 2) }
-            }
+        MemberBars.add(col, st, limit, maxIcons = 10, missing = { fetchIcons(ref, it) }) { m, mine ->
+            val n = m.optInt("craved")
+            val craved = if (n > 0) "$n craquage${if (n > 1) "s" else ""}" else null
+            val scope = memberScope(m, mine)
+            // Les icônes montrent les applis ; le texte reste pour les noms que cet appareil ne connaît pas.
+            listOfNotNull(craved, scope).joinToString(" · ").ifEmpty { null }
         }
 
         if (!Notif.allowed(this)) {

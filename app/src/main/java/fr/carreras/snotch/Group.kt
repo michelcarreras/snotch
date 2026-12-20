@@ -77,6 +77,7 @@ object Group {
                         .put("minutes", minutes)
                         .put("craved", store.groupCraved(g.token))
                     keep(app, store, g.token, call(store.serverUrl, body), named = groups.size > 1)
+                    runCatching { GroupIcons.upload(app, store, g) }
                 } catch (_: Exception) {
                 }
             }
