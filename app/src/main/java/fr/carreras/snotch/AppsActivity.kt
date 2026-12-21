@@ -15,8 +15,8 @@ import android.widget.ListView
 import android.widget.TextView
 
 /**
- * Choix des applis d'une règle. Sans [EXTRA_RULE], crée une nouvelle règle avec les applis
- * cochées puis ouvre son réglage.
+ * Choix des applis d'une règle. Sans [EXTRA_RULE], passe les applis cochées au réglage d'une nouvelle
+ * règle, qui n'existe qu'une fois enregistrée. Avec [EXTRA_PICK], rend le choix à l'écran de la règle.
  */
 class AppsActivity : Activity() {
 
@@ -24,7 +24,9 @@ class AppsActivity : Activity() {
     private var rule: AppRule? = null
     /** Pour chaque appli, les noms des autres règles où elle se trouve déjà. */
     private var elsewhere: Map<String, List<String>> = emptyMap()
-    /** Même écran pour choisir les applis qu'un pomodoro laisse ouvertes. */
+    /** Le choix est rendu à [RuleActivity] sans rien écrire. */
+    private val pick get() = intent.getBooleanExtra(EXTRA_PICK, false)
+    /** Même écran pour choisir les applis toujours autorisées. */
     private val pomo get() = intent.getBooleanExtra(EXTRA_POMO, false)
     /** Et pour choisir les applis que je fais compter dans un groupe. */
     private val group: GroupRef? by lazy { store.group(intent.getStringExtra(EXTRA_GROUP)) }
@@ -42,13 +44,16 @@ class AppsActivity : Activity() {
         store = Store(this)
         Ui.applyTheme(this)
         if (pomo) {
-            selected += store.pomoAllowed
+            selected += store.alwaysAllowed
         } else if (group != null) {
             val g = group!!
             selected += if (g.scope == GroupRef.SCOPE_SOME) g.apps else store.blocked
         } else {
             rule = store.rule(intent.getStringExtra(EXTRA_RULE))
-            rule?.let { selected += it.apps; allPhone = it.allPhone }
+            if (pick) {
+                selected += intent.getStringArrayExtra(EXTRA_APPS).orEmpty()
+                allPhone = intent.getBooleanExtra(EXTRA_ALL, false)
+            } else rule?.let { selected += it.apps; allPhone = it.allPhone }
             elsewhere = store.rules.filter { it.id != rule?.id }
                 .flatMap { r -> r.apps.map { it to r.name } }
                 .groupBy({ it.first }, { it.second })
@@ -57,11 +62,11 @@ class AppsActivity : Activity() {
         val root = column().apply {
             setPadding(dp(22), dp(8), dp(22), dp(16))
         }
-        if (pomo) root.text(tv("Pendant une concentration, tout est fermé sauf ces applis (et le téléphone et les SMS, si tu les as laissés).",
-            "Pendant une concentration, tout est fermé sauf ces applications (et le téléphone et les SMS, si vous les avez laissés)."), 14f, Ui.MUTED, top = 4)
+        if (pomo) root.text(tv("Ces applis restent ouvertes pendant un pomodoro et avec une règle « tout le téléphone », par exemple le GPS ou la banque. L'horloge l'est déjà, pour le réveil. Une règle qui cite l'appli, ou un groupe, peut toujours la fermer.",
+            "Ces applications restent ouvertes pendant un pomodoro et avec une règle « tout le téléphone », par exemple le GPS ou la banque. L'horloge l'est déjà, pour le réveil. Une règle qui cite l'application, ou un groupe, peut toujours la fermer."), 14f, Ui.MUTED, top = 4)
         else if (group != null) root.text(tv("Ton temps sur ces applis compte dans le temps commun du groupe, et elles se ferment avec ses règles. Le groupe voit leurs noms.",
             "Votre temps sur ces applications compte dans le temps commun du groupe, et elles se ferment avec ses règles. Le groupe voit leurs noms."), 14f, Ui.MUTED, top = 4)
-        else if (rule == null) root.text(tv("Coche une appli pour lui donner sa propre limite, ou plusieurs pour qu'elles partagent la même.",
+        else if (rule == null && !pick) root.text(tv("Coche une appli pour lui donner sa propre limite, ou plusieurs pour qu'elles partagent la même.",
             "Cochez une application pour lui donner sa propre limite, ou plusieurs pour qu'elles partagent la même."), 15f, Ui.MUTED, top = 6)
         val whole = if (forRule) wholePhoneRow(root) else null
         count = root.text("", 15f, Ui.MUTED, top = 4)
@@ -86,11 +91,11 @@ class AppsActivity : Activity() {
         whole?.setOnCheckedChangeListener { _, checked -> allPhone = checked; showList() }
         showList()
         val head = backBar(
-            if (pomo) "Applis autorisées" else group?.let { "Applis qui comptent : ${it.name}" }
-                ?: rule?.let { "Applis : ${it.name}" } ?: "Nouvelle règle",
-            (if (!pomo && group == null && rule == null) "Suivant" else "Enregistrer") to {
+            if (pomo) "Toujours autorisées" else group?.let { "Applis qui comptent : ${it.name}" }
+                ?: rule?.let { "Applis : ${it.name}" } ?: if (pick) "Applis" else "Nouvelle règle",
+            (if (pick) "Valider" else if (!pomo && group == null && rule == null) "Suivant" else "Enregistrer") to {
                 when {
-                    pomo -> { store.pomoAllowed = selected.toSet(); finish() }
+                    pomo -> { store.alwaysAllowed = selected.toSet(); finish() }
                     group != null -> saveGroup(group!!)
                     else -> save()
                 }
@@ -135,22 +140,22 @@ class AppsActivity : Activity() {
     }
 
     private fun save() {
+        if (!allPhone && selected.isEmpty()) {
+            android.widget.Toast.makeText(this, tv("Coche au moins une appli.", "Cochez au moins une application."), android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        val apps = if (allPhone) emptySet<String>() else selected.toSet()
         val r = rule
-        if (r != null) {
+        if (pick) {
+            setResult(RESULT_OK, android.content.Intent().putExtra(EXTRA_APPS, apps.toTypedArray()).putExtra(EXTRA_ALL, allPhone))
+        } else if (r != null) {
             r.allPhone = allPhone
-            r.apps = if (allPhone) mutableSetOf() else selected.toMutableSet()
+            r.apps = apps.toMutableSet()
             store.saveRule(r)
-        } else if (allPhone || selected.isNotEmpty()) {
-            val n = AppRule.blank()
-            n.allPhone = allPhone
-            n.apps = if (allPhone) mutableSetOf() else selected.toMutableSet()
-            n.name = when {
-                allPhone -> "Tout le téléphone"
-                selected.size == 1 -> Apps.label(this, selected.first())
-                else -> "Règle ${store.rules.size + 1}"
-            }
-            store.saveRule(n)
-            startActivity(android.content.Intent(this, RuleActivity::class.java).putExtra(EXTRA_RULE, n.id))
+        } else {
+            // Rien n'est créé ici : la règle existe quand on l'enregistre, à l'écran suivant.
+            startActivity(android.content.Intent(this, RuleActivity::class.java)
+                .putExtra(EXTRA_APPS, apps.toTypedArray()).putExtra(EXTRA_ALL, allPhone))
         }
         finish()
     }
@@ -167,7 +172,7 @@ class AppsActivity : Activity() {
         val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         texts.addView(TextView(this).apply { text = "Tout le téléphone"; textSize = 16f; setTextColor(Ui.INK); typeface = Ui.BODY_BOLD })
         texts.addView(TextView(this).apply {
-            text = "Toutes les applis ensemble, sauf téléphone, SMS, Réglages et clavier"
+            text = "Toutes les applis ensemble, sauf téléphone, SMS, Réglages, horloge, clavier et applis toujours autorisées"
             textSize = 13f; setTextColor(Ui.MUTED)
         })
         line.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -230,6 +235,9 @@ class AppsActivity : Activity() {
 
     companion object {
         const val EXTRA_RULE = "rule"
+        const val EXTRA_PICK = "pick"
+        const val EXTRA_APPS = "apps"
+        const val EXTRA_ALL = "all"
         const val EXTRA_POMO = "pomo"
         const val EXTRA_GROUP = "group"
     }

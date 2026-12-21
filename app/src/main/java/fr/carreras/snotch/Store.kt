@@ -86,8 +86,8 @@ class Store(context: Context) {
     var pomoScreenOn: Boolean
         get() = p.getBoolean("pomo_screen_on", false)
         set(v) = p.edit().putBoolean("pomo_screen_on", v).apply()
-    /** Applis qu'un pomodoro laisse ouvertes en plus du téléphone et des SMS. */
-    var pomoAllowed: Set<String>
+    /** Applis toujours autorisées : ouvertes pendant un pomodoro et avec une règle « tout le téléphone ». */
+    var alwaysAllowed: Set<String>
         get() = p.getStringSet("pomo_allowed", emptySet())!!.toSet()
         set(v) = p.edit().putStringSet("pomo_allowed", v).apply()
     /** Réglage Ne pas déranger d'avant le pomodoro, à remettre à la fin (-1 = rien à remettre). */

@@ -52,7 +52,17 @@ class HourglassView(ctx: Context) : View(ctx) {
     /** Avancement de la session, de 0 (tout en haut) à 1 (tout en bas), continu : le sable coule en permanence. */
     fun progress(now: Long = System.currentTimeMillis()): Float {
         if (!running) return 0f
-        return ((now - start).toFloat() / (end - start)).coerceIn(0f, 1f)
+        val from = start + FLIP_MS
+        if (now <= from || end <= from) return 0f
+        return ((now - from).toFloat() / (end - from)).coerceIn(0f, 1f)
+    }
+
+    /** Angle du retournement : 180° au début de la session, 0° une fois le sablier remis droit. */
+    private fun flipAngle(now: Long): Float {
+        if (!running) return 0f
+        val t = ((now - start).toFloat() / FLIP_MS).coerceIn(0f, 1f)
+        val ease = t * t * (3f - 2f * t)
+        return 180f * (1f - ease)
     }
 
     override fun onMeasure(w: Int, h: Int) {
@@ -71,6 +81,8 @@ class HourglassView(ctx: Context) : View(ctx) {
         val y0 = (glassH - 232f * s) / 2f + 4f * s
 
         c.save()
+        val angle = flipAngle(now)
+        if (angle > 0f) c.rotate(angle, width / 2f, glassH / 2f)
         c.translate(x0, y0)
         c.scale(s, s)
 
@@ -80,16 +92,20 @@ class HourglassView(ctx: Context) : View(ctx) {
         fill.color = sandColor
         val top = 14f + (116f - 14f) * p
         if (p < 1f) c.drawRect(-10f, top, 122f, 118f, fill)
-        val h = 104f * p
+        // Le tas s'écoule à l'angle de repos du sable : deux pentes droites à 45° de part et d'autre du point de chute.
+        val h = 116f * p
         if (p > 0f) {
             sand.reset()
-            sand.moveTo(-10f, 232f)
-            sand.lineTo(-10f, 232f - h * 0.35f)
-            sand.quadTo(40f, 232f - h * 0.55f, 56f, 232f - h)
-            sand.quadTo(72f, 232f - h * 0.55f, 122f, 232f - h * 0.35f)
-            sand.lineTo(122f, 232f)
+            sand.moveTo(56f - h - 10f, 232f + 10f)
+            sand.lineTo(56f - h - 10f, 232f - 0f)
+            sand.lineTo(56f - h, 232f)
+            sand.lineTo(56f, 232f - h)
+            sand.lineTo(56f + h, 232f)
+            sand.lineTo(56f + h + 10f, 232f)
+            sand.lineTo(56f + h + 10f, 242f)
             sand.close()
             c.drawPath(sand, fill)
+            if (p >= 1f) c.drawRect(-10f, 116f, 122f, 242f, fill)
         }
         if (running && p < 1f) {
             stream.color = sandColor
@@ -114,10 +130,12 @@ class HourglassView(ctx: Context) : View(ctx) {
             if (now >= end) {
                 if (!fired) { fired = true; post { onEnd?.invoke() } }
             } else {
-                postInvalidateDelayed(50)
+                if (now - start < FLIP_MS) postInvalidateOnAnimation() else postInvalidateDelayed(50)
             }
         }
     }
+
+    private companion object { const val FLIP_MS = 1400L }
 
     private fun clock(sec: Long): String = "%02d:%02d".format(sec / 60, sec % 60)
 }

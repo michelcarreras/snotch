@@ -60,7 +60,11 @@ class BlockActivity : Activity() {
         // n'a rien à voir avec le temps d'un groupe ou d'une autre règle qui la compte aussi.
         val b = Rules.tightest(this, store, pkg)
         if (b != null && b.limitMs > 0 && b.exhausted) {
-            val whose = if (b.group) "Groupe ${b.name}, aujourd'hui" else "Aujourd'hui"
+            val whose = when {
+                b.each -> tv("Ton temps dans le groupe ${b.name}", "Votre temps dans le groupe ${b.name}")
+                b.group -> "Groupe ${b.name}, aujourd'hui"
+                else -> "Aujourd'hui"
+            }
             col.text("$whose : ${Store.duration(b.usedMs)} sur ${Store.duration(b.limitMs)}.", 14f, Color.parseColor("#8A857A"), top = 6)
         }
 
@@ -166,9 +170,11 @@ class BlockActivity : Activity() {
     }
 
     private fun openAnyway(pkg: String, label: String) {
+        // À lire avant le passe-droit, qui lève le blocage.
+        val personal = Rules.ruleBlocks(this, store, pkg)
         store.setPass(pkg, System.currentTimeMillis() + store.bypassMin * 60_000L)
         store.cravedToday = store.cravedToday + 1
-        History.noteCraving(this)
+        History.noteCraving(this, personal)
         Group.snitch(this, pkg)
         Group.sync(this)
         val launch = packageManager.getLaunchIntentForPackage(pkg)

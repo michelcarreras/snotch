@@ -95,15 +95,7 @@ class SettingsActivity : Activity() {
         toggle(col, "Mode strict", store.strictFocus,
             "Une fois lancée, un pomodoro ne peut plus être arrêtée avant la fin."
         ) { store.strictFocus = it }
-        stepper(col, "Durée de concentration (pomodoro)",
-            { "${store.pomoFocusMin} min" }, 5) { store.pomoFocusMin += it }
-        stepper(col, "Durée de la pause", { "${store.pomoBreakMin} min" }, 1) { store.pomoBreakMin += it }
-        toggle(col, "Téléphone et SMS pendant une concentration", store.pomoCalls,
-            "Les appels et l'appli Messages restent utilisables, le reste est fermé."
-        ) { store.pomoCalls = it }
-        col.wideButton("Applis autorisées pendant une concentration", top = 8) {
-            startActivity(Intent(this, AppsActivity::class.java).putExtra(AppsActivity.EXTRA_POMO, true))
-        }
+        col.text("Les durées, le téléphone et les applis toujours autorisées se règlent dans l'onglet Concentration.", 14f, Ui.MUTED, top = 10)
 
         col.label("Son et vibration")
         col.text(tv("Joués quand la concentration se termine (début de la pause) et quand la pause se termine.",
@@ -181,8 +173,8 @@ class SettingsActivity : Activity() {
         toggle(col, "Notifications du groupe", store.groupNotifs,
             "Une notification quand quelqu'un du groupe craque."
         ) { store.groupNotifs = it }
-        col.text(tv("Le groupe voit ton temps total et combien de fois tu as craqué, jamais le nom des applis.",
-            "Le groupe voit votre temps total et combien de fois vous avez craqué, jamais le nom des applications."), 14f, Ui.MUTED, top = 10)
+        col.text(tv("Le groupe voit ton temps total, combien de fois tu as craqué et le nom des applis que tu fais compter. Jamais le temps passé sur chacune, ni sur laquelle tu as craqué.",
+            "Le groupe voit votre temps total, combien de fois vous avez craqué et le nom des applications que vous faites compter. Jamais le temps passé sur chacune, ni sur laquelle vous avez craqué."), 14f, Ui.MUTED, top = 10)
     }
 
     private fun affichage(col: LinearLayout) {
@@ -208,9 +200,8 @@ class SettingsActivity : Activity() {
         }
 
 
-                col.wideButton("Revoir l'accueil", top = 8) {
-            store.onboarded = false
-            startActivity(Intent(this, OnboardingActivity::class.java))
+        col.wideButton("Revoir l'accueil", top = 8) {
+            startActivity(Intent(this, OnboardingActivity::class.java).putExtra(OnboardingActivity.EXTRA_REVIEW, true))
         }
         col.wideButton("Politique de confidentialité", top = 8) {
             runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_URL))) }
@@ -229,22 +220,6 @@ class SettingsActivity : Activity() {
             b.text = text()
             style(b, state)
         }
-    }
-
-    /** Un libellé, la valeur au milieu, − et + de part et d'autre. */
-    private fun stepper(col: LinearLayout, label: String, value: () -> String, step: Int, change: (Int) -> Unit) {
-        col.text(label, 14f, Ui.INK, Ui.BODY_BOLD, 14)
-        val r = row()
-        val v = android.widget.TextView(this).apply {
-            text = value(); textSize = 22f; typeface = Ui.DISPLAY; setTextColor(Ui.INK)
-        }
-        val minus = button("−") { change(-step); v.text = value() }
-        val plus = button("+") { change(step); v.text = value() }
-        r.addView(minus, LinearLayout.LayoutParams(dp(56), -2))
-        r.addView(v, LinearLayout.LayoutParams(0, -2, 1f))
-        v.gravity = android.view.Gravity.CENTER
-        r.addView(plus, LinearLayout.LayoutParams(dp(56), -2))
-        col.addView(r, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
     }
 
     /** Une rangée de boutons dont un seul est choisi. */

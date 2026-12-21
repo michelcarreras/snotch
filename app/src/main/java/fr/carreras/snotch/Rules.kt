@@ -11,19 +11,21 @@ object Rules {
 
     /**
      * Un temps du jour à ne pas dépasser. Pour une règle perso : temps cumulé sur ses applis.
-     * Pour un groupe : temps de tout le monde sur les applis que chacun y fait compter, contre la limite commune.
+     * Pour un groupe : temps de tout le monde sur les applis que chacun y fait compter, contre la limite commune,
+     * ou mon seul temps si le groupe donne la même limite à chacun ([each]).
      */
-    class Budget(val name: String, val usedMs: Long, val limitMs: Long, val group: Boolean, val covers: (String) -> Boolean) {
+    class Budget(val name: String, val usedMs: Long, val limitMs: Long, val group: Boolean, val each: Boolean = false, val covers: (String) -> Boolean) {
         val remainingMs: Long get() = (limitMs - usedMs).coerceAtLeast(0)
         val exhausted: Boolean get() = usedMs >= limitMs
     }
 
     /**
      * Les applis d'une règle perso : sa liste, ou tout le téléphone sauf l'indispensable
-     * (accueil, système, claviers, Réglages, téléphone et SMS). Les Réglages ne comptent jamais.
+     * (accueil, système, claviers, Réglages, horloge, téléphone et SMS) et les applis toujours autorisées.
+     * Les Réglages ne comptent jamais.
      */
     fun ruleCovers(ctx: Context, r: AppRule): (String) -> Boolean =
-        if (r.allPhone) Apps.essentials(ctx, calls = true).let { keep -> { pkg: String -> pkg !in keep } }
+        if (r.allPhone) (Apps.essentials(ctx, calls = true) + Store(ctx).alwaysAllowed).let { keep -> { pkg: String -> pkg !in keep } }
         else (r.apps - Apps.settings(ctx)).let { set -> { pkg: String -> pkg in set } }
 
     /** Temps du jour (ou d'une période, d'après [usage]) passé sur les applis de la règle. */
@@ -34,23 +36,30 @@ object Rules {
 
     /** Une appli est surveillée si au moins une règle perso la contient. */
     fun watchedCovers(ctx: Context, store: Store): (String) -> Boolean {
+        // Mes applis toujours autorisées ne valent que pour moi : le groupe, à qui on annonce
+        // « tout son téléphone », les compte quand même.
+        if (watchesAll(store)) return wholePhone(ctx)
         val all = store.rules.filter { it.hasApps }.map { ruleCovers(ctx, it) }
         return { pkg -> all.any { it(pkg) } }
     }
+
+    private fun wholePhone(ctx: Context): (String) -> Boolean =
+        Apps.essentials(ctx, calls = true).let { keep -> { pkg: String -> pkg !in keep } }
 
     /** Au moins une règle perso porte sur tout le téléphone. */
     fun watchesAll(store: Store) = store.rules.any { it.allPhone }
 
     fun ruleBudget(ctx: Context, r: AppRule, fresh: Boolean = false): Budget? {
         if (!r.hasLimit || !r.hasApps) return null
-        return Budget(r.name, ruleUsedMs(ctx, r, Usage.today(ctx, fresh)), r.limitMin * 60_000L, false, ruleCovers(ctx, r))
+        return Budget(r.name, ruleUsedMs(ctx, r, Usage.today(ctx, fresh)), r.limitMin * 60_000L, false, covers = ruleCovers(ctx, r))
     }
 
     fun groupBudget(ctx: Context, store: Store, g: GroupRef, fresh: Boolean = false): Budget? {
         val limit = g.limitMin
         if (limit < 0) return null
         val mine = groupMineMs(ctx, store, g, fresh)
-        return Budget(g.name, mine + g.othersMinutes() * 60_000, limit * 60_000L, true, groupCovers(ctx, store, g))
+        val used = if (g.perMember) mine else mine + g.othersMinutes() * 60_000
+        return Budget(g.name, used, limit * 60_000L, true, g.perMember, groupCovers(ctx, store, g))
     }
 
     /**
@@ -58,7 +67,7 @@ object Rules {
      * tout le téléphone (sauf accueil, système, claviers, Réglages, téléphone et SMS), ou une sélection.
      */
     fun groupCovers(ctx: Context, store: Store, g: GroupRef): (String) -> Boolean = when (g.scope) {
-        GroupRef.SCOPE_ALL -> Apps.essentials(ctx, calls = true).let { keep -> { pkg: String -> pkg !in keep } }
+        GroupRef.SCOPE_ALL -> wholePhone(ctx)
         GroupRef.SCOPE_SOME -> (g.apps - Apps.settings(ctx)).let { set -> { pkg: String -> pkg in set } }
         else -> watchedCovers(ctx, store)
     }
@@ -101,6 +110,15 @@ object Rules {
         }
     }
 
+    /** Une de mes règles perso ferme cette appli en ce moment (plage ou temps épuisé). */
+    fun ruleBlocks(ctx: Context, store: Store, pkg: String): Boolean {
+        if (pkg in Apps.settings(ctx)) return false
+        val now = Calendar.getInstance()
+        return store.rules.any { r ->
+            r.hasApps && ruleCovers(ctx, r)(pkg) && (r.schedule.active(now) || ruleBudget(ctx, r)?.exhausted == true)
+        }
+    }
+
     fun focusActive(store: Store) = Pomodoro.active(store)
 
     /** null = autorisé. Sinon, la phrase affichée sur l'écran de blocage. */
@@ -132,6 +150,8 @@ object Rules {
         }
         for (g in groups) {
             val b = groupBudget(ctx, store, g) ?: continue
+            if (b.exhausted && b.each) return ctx.tv("Tu as utilisé tes ${Store.duration(b.limitMs)} du jour dans le groupe ${g.name}.",
+                "Vous avez utilisé vos ${Store.duration(b.limitMs)} du jour dans le groupe ${g.name}.")
             if (b.exhausted) return "Le groupe ${g.name} a épuisé son temps du jour (${Store.duration(b.limitMs)})."
         }
         return null

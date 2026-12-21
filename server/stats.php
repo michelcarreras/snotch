@@ -112,7 +112,7 @@ function rows(array $counts, int $total): string {
 }
 
 $now = time();
-$groups = $db->query('SELECT g.code, g.limit_min, g.sched_on, g.sched_start, g.sched_end, g.invite_until, g.created_at,
+$groups = $db->query('SELECT g.code, g.limit_min, g.per_member, g.sched_on, g.sched_start, g.sched_end, g.invite_until, g.created_at,
     (SELECT COUNT(*) FROM sn_members m WHERE m.group_code = g.code) AS members FROM sn_groups g')->fetchAll();
 $nGroups = count($groups);
 $sizes = array_map(function ($g) { return (int)$g['members']; }, $groups);
@@ -133,7 +133,8 @@ $usage->execute([end($days)]);
 $byDay = [];
 foreach ($usage->fetchAll() as $u) $byDay[$u['day']][] = $u;
 $limitOf = [];
-foreach ($groups as $g) $limitOf[$g['code']] = (int)$g['limit_min'];
+$each = [];
+foreach ($groups as $g) { $limitOf[$g['code']] = (int)$g['limit_min']; $each[$g['code']] = (bool)$g['per_member']; }
 $events = $db->prepare("SELECT created_at FROM sn_events WHERE text LIKE 'a craqué%' AND created_at >= ?");
 $events->execute([strtotime(end($days))]);
 $cravesByDay = [];
@@ -147,7 +148,11 @@ foreach ($days as $i => $d) {
     $list = $byDay[$d] ?? [];
     $mins = array_map(function ($u) { return (int)$u['minutes']; }, $list);
     $perGroup = [];
-    foreach ($list as $u) $perGroup[$u['group_code']] = ($perGroup[$u['group_code']] ?? 0) + (int)$u['minutes'];
+    foreach ($list as $u) {
+        $c = $u['group_code'];
+        // Même limite pour chacun : c'est le plus gros consommateur qui dit si elle est dépassée.
+        $perGroup[$c] = ($each[$c] ?? false) ? max($perGroup[$c] ?? 0, (int)$u['minutes']) : ($perGroup[$c] ?? 0) + (int)$u['minutes'];
+    }
     $over = 0;
     foreach ($perGroup as $code => $total) if (isset($limitOf[$code]) && $total >= $limitOf[$code]) $over++;
     // Craquages : le compteur envoyé par l'appli (1.5 et plus), sinon les événements « a craqué ».
@@ -188,9 +193,10 @@ $html .= '<h2>Taille des groupes</h2><table><tr><th>Membres</th><th class="n">Gr
     . rows(bucket(array_filter($sizes), ['1' => 1, '2' => 2, '3 à 5' => 5, '6 à 10' => 10, 'plus de 10' => null]), $nGroups - $empty)
     . '</table><p class="note">Moyenne : ' . ($nGroups - $empty ? number_format($nMembers / ($nGroups - $empty), 1, ',', '') : '–') . ' membre(s) par groupe.</p>';
 
-$html .= '<h2>Temps commun choisi</h2><table><tr><th>Limite par jour</th><th class="n">Groupes</th><th class="n">Part</th></tr>'
+$html .= '<h2>Limite choisie</h2><table><tr><th>Limite par jour</th><th class="n">Groupes</th><th class="n">Part</th></tr>'
     . rows(bucket($limits, ['0 (tout bloqué)' => 0, '30 min ou moins' => 30, '31 min à 1 h' => 60, '1 h à 2 h' => 120, '2 h à 3 h' => 180, 'plus de 3 h' => null]), $active)
-    . '</table><p class="note">Médiane : ' . dur(median($limits)) . '.</p>';
+    . '</table><p class="note">Médiane : ' . dur(median($limits)) . '. Même limite pour chacun : '
+    . count(array_filter($groups, function ($g) { return $g['members'] > 0 && $g['per_member']; })) . ' groupe(s) sur ' . $active . '.</p>';
 
 $html .= '<h2>Plages horaires</h2><p>' . count($withSched) . ' groupe(s) sur ' . $active . ' ont une plage bloquée.</p>';
 if ($schedCounts) {
