@@ -353,10 +353,24 @@ class MainActivity : Activity() {
     }
 
     private val stats = Stats.State()
-    private val swipe by lazy { Stats.daySwipe(this, stats) { render() } }
+    /**
+     * Glisser sur l'écran passe à l'onglet voisin. Sur Temps en vue Jour, le glissement change d'abord de jour,
+     * et ne passe à l'onglet voisin qu'une fois au bout de la plage (aujourd'hui, ou 6 jours en arrière).
+     */
+    private val swipe by lazy {
+        HSwipe(this) { d ->
+            val off = stats.dayOffset + d
+            if (tab == TAB_TIME && !stats.week && off <= 0 && off >= -Stats.MAX_BACK) {
+                stats.dayOffset = off; render(); true
+            } else {
+                val n = tab + d
+                if (n !in tabs.indices) false else { tab = n; render(); true }
+            }
+        }
+    }
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
-        if (tab == TAB_TIME) swipe.feed(ev)
+        swipe.feed(ev)
         return super.dispatchTouchEvent(ev)
     }
 
