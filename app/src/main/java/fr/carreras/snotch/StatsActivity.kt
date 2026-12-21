@@ -10,7 +10,7 @@ class StatsActivity : Activity() {
 
     private val state = Stats.State()
     private lateinit var pkg: String
-    private val swipe by lazy { Stats.DaySwipe(this, state) { render() } }
+    private val swipe by lazy { Stats.daySwipe(this, state) { render() } }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean { swipe.feed(ev); return super.dispatchTouchEvent(ev) }
 
