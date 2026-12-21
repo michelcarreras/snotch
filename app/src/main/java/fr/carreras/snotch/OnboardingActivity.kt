@@ -29,6 +29,7 @@ class OnboardingActivity : Activity() {
         super.onCreate(savedInstanceState)
         store = Store(this)
         screen = savedInstanceState?.getInt("screen") ?: 0
+        handleBack { if (screen > 0) { screen--; render() } else finish() }
     }
 
     override fun onResume() {

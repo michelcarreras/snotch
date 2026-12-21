@@ -88,7 +88,12 @@ object Usage {
     @Suppress("DEPRECATION")
     private fun system(ctx: Context, from: Long, to: Long, add: (String, Long, Long) -> Unit) {
         val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-        val events = usm.queryEvents(from, to) ?: return
+        // On remonte avant [from] : une appli ouverte à minuit n'a son événement d'ouverture que la veille.
+        val events = usm.queryEvents(from - LOOKBACK, to) ?: return
+        fun count(p: String, start: Long, end: Long) {
+            val a = maxOf(start, from)
+            if (end > a) add(p, a, end)
+        }
         val open = HashMap<String, Long>()
         val e = UsageEvents.Event()
         while (events.hasNextEvent()) {
@@ -98,17 +103,22 @@ object Usage {
                 UsageEvents.Event.MOVE_TO_FOREGROUND -> if (!open.containsKey(p)) open[p] = e.timeStamp
                 UsageEvents.Event.MOVE_TO_BACKGROUND -> {
                     val start = open.remove(p) ?: continue
-                    add(p, start, e.timeStamp)
+                    count(p, start, e.timeStamp)
                 }
                 // écran éteint : tout ce qui était ouvert s'arrête
-                SCREEN_NON_INTERACTIVE -> {
-                    for ((q, start) in open) add(q, start, e.timeStamp)
+                SCREEN_NON_INTERACTIVE, DEVICE_SHUTDOWN -> {
+                    for ((q, start) in open) count(q, start, e.timeStamp)
                     open.clear()
                 }
+                // redémarrage brutal : ce qui était resté ouvert n'a pas tourné jusqu'ici
+                DEVICE_STARTUP -> open.clear()
             }
         }
-        for ((q, start) in open) add(q, start, to)
+        for ((q, start) in open) count(q, start, to)
     }
 
     private const val SCREEN_NON_INTERACTIVE = 16
+    private const val DEVICE_SHUTDOWN = 26
+    private const val DEVICE_STARTUP = 27
+    private const val LOOKBACK = 12 * 3_600_000L
 }

@@ -79,7 +79,7 @@ Le workflow *Serveur* (`.github/workflows/server.yml`) envoie `db.php`, `stats.p
 
 L'adresse doit être en **https** : Android refuse le http simple.
 
-Une personne crée le groupe et choisit la limite : un temps commun, ou la même pour chacun. Pour faire entrer quelqu'un, un membre crée un code d'invitation de 6 caractères, valable 12 h ; un nouveau code remplace l'ancien. C'est la seule façon de rejoindre un groupe. Les membres voient le temps total du jour de chacun et son nombre de craquages, et le nom des applis qu'il fait compter, jamais le temps passé sur l'une d'elles. Tout membre peut ensuite changer les règles du groupe (action `rules`) ; le serveur ajoute lui-même les colonnes de la plage horaire à une base existante.
+Une personne crée le groupe et choisit la limite : un temps commun, ou la même pour chacun. Pour faire entrer quelqu'un, un membre crée un code d'invitation de 6 caractères, valable 12 h ; un nouveau code remplace l'ancien. C'est la seule façon de rejoindre un groupe. Les membres voient le temps total du jour de chacun et son nombre de craquages, et le nom des applis qu'il fait compter, jamais le temps passé sur l'une d'elles. Le membre le plus ancien peut en retirer un autre (action `kick`). Le serveur limite la création à 10 groupes par heure et par adresse, un groupe à 50 membres et 200 icônes. Tout membre peut ensuite changer les règles du groupe (action `rules`) ; le serveur ajoute lui-même les colonnes de la plage horaire à une base existante.
 
 ## Compiler soi-même
 
@@ -92,7 +92,7 @@ Android Studio, ou en ligne de commande avec le SDK Android installé :
 
 La variante GitHub est signée par défaut avec la clé `app/snotch.keystore` (mot de passe `snotch`). Elle est dans un dépôt public : n'importe qui peut signer un APK qu'Android acceptera comme mise à jour. Elle ne sert pas pour le Play Store.
 
-Pour passer à une clé privée, la créer avec `keytool -genkeypair -keystore apk.jks -alias snotch -keyalg RSA -keysize 4096 -validity 10000`, puis ajouter les secrets `APK_KEYSTORE_BASE64` (le fichier encodé en base64) et `APK_KEYSTORE_PASSWORD`. Attention : les téléphones déjà équipés devront désinstaller Snotch puis réinstaller le nouvel APK.
+Pour passer à une clé privée, la créer avec `keytool -genkeypair -keystore apk.jks -alias snotch -keyalg RSA -keysize 4096 -validity 10000`, puis ajouter les secrets `APK_KEYSTORE_BASE64` (le fichier encodé en base64 : `base64 -w0 apk.jks`, ou sous PowerShell `[Convert]::ToBase64String([IO.File]::ReadAllBytes("apk.jks"))`) et `APK_KEYSTORE_PASSWORD`. Relancer ensuite le workflow *APK* sur `main` (onglet Actions, *Run workflow*), et garder une copie de `apk.jks` hors du dépôt. Attention : les téléphones déjà équipés devront désinstaller Snotch puis réinstaller le nouvel APK.
 
 ## Organisation du code
 

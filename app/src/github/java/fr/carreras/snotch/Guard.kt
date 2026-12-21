@@ -59,7 +59,7 @@ object Guard {
                 "Retirer la restriction",
                 pm.isIgnoringBatteryOptimizations(ctx.packageName)
             ) { it.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg)) },
-        )
+        ) + PomoAlert.exactStep(ctx)
     }
 
     /** Android 13 et plus grisent ces réglages pour une appli installée par APK. */

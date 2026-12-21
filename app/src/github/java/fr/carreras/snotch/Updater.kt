@@ -8,6 +8,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -31,9 +32,6 @@ object Updater {
 
     /** Variante GitHub : l'appli se met à jour elle-même. */
     const val ENABLED = true
-
-    fun installedVersion(ctx: Context): Long =
-        ctx.packageManager.getPackageInfo(ctx.packageName, 0).longVersionCode
 
     fun summary(ctx: Context) = "Les mises à jour s'installent toutes seules."
 
@@ -64,7 +62,7 @@ object Updater {
     private fun run(ctx: Context, interactive: Boolean): String {
         val remote = get(BASE + "version.txt").toString(Charsets.UTF_8).trim().toLongOrNull()
             ?: return "Version en ligne illisible."
-        val local = installedVersion(ctx)
+        val local = ctx.versionCode()
         if (remote <= local) return "Snotch est à jour (version $local)."
         if (!canInstall(ctx)) {
             return ctx.tv("Version $remote disponible. Autorise Snotch à installer des applis pour la recevoir.",
@@ -123,6 +121,17 @@ object Updater {
 class InstallReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        // Signature différente de celle installée : Android refuse, et il faut réinstaller à la main.
+        if (status == PackageInstaller.STATUS_FAILURE_CONFLICT || status == PackageInstaller.STATUS_FAILURE_INCOMPATIBLE) {
+            val page = PendingIntent.getActivity(
+                ctx, 3, Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/michelcarreras/snotch/releases/latest")),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            notify(ctx, page, "Mise à jour impossible",
+                ctx.tv("Désinstalle Snotch puis réinstalle la nouvelle version. Tes réglages seront perdus.",
+                    "Désinstallez Snotch puis réinstallez la nouvelle version. Vos réglages seront perdus."))
+            return
+        }
         if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) return
         val confirm: Intent = (if (Build.VERSION.SDK_INT >= 33)
             intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
@@ -134,19 +143,24 @@ class InstallReceiver : BroadcastReceiver() {
             ctx.startActivity(confirm)
             return
         }
+        val pi = PendingIntent.getActivity(
+            ctx, 2, confirm, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        notify(ctx, pi, "Mise à jour de Snotch prête", ctx.tv("Touche pour l'installer.", "Touchez pour l'installer."))
+    }
+
+    private fun notify(ctx: Context, open: PendingIntent, title: String, text: String) {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(
             NotificationChannel("update", "Mises à jour", NotificationManager.IMPORTANCE_DEFAULT)
         )
-        val pi = PendingIntent.getActivity(
-            ctx, 2, confirm, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
         nm.notify(
             2, Notification.Builder(ctx, "update")
                 .setSmallIcon(ctx.resources.getIdentifier("ic_notif", "drawable", ctx.packageName))
-                .setContentTitle("Mise à jour de Snotch prête")
-                .setContentText(ctx.tv("Touche pour l'installer.", "Touchez pour l'installer."))
-                .setContentIntent(pi)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(Notification.BigTextStyle().bigText(text))
+                .setContentIntent(open)
                 .setAutoCancel(true)
                 .build()
         )

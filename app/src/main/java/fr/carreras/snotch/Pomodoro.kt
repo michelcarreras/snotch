@@ -3,6 +3,7 @@ package fr.carreras.snotch
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.provider.Settings
 
 /**
@@ -14,6 +15,9 @@ object Pomodoro {
 
     /** Une session de concentration est en cours, pomodoro ou bloc. */
     fun active(store: Store): Boolean = store.focusUntil > System.currentTimeMillis()
+
+    /** Mode strict et session en cours : on ne peut ni l'arrêter ni assouplir ce qu'elle ferme. */
+    fun locked(store: Store): Boolean = store.strictFocus && active(store)
 
     /** La session en cours est un pomodoro (une pause suivra), pas un bloc d'une traite. */
     fun isPomodoro(store: Store): Boolean = store.pomoEnd != 0L && store.pomoEnd == store.focusUntil
@@ -75,6 +79,12 @@ object Pomodoro {
         } else if (store.dndPrev != -1) {
             val prev = store.dndPrev
             store.dndPrev = -1
+            // Android 15 : l'appli ne pilote plus que sa propre règle. « Tout » la désactive, sans toucher
+            // au Ne pas déranger de l'utilisateur ; remettre l'ancien filtre la laisserait active.
+            if (Build.VERSION.SDK_INT >= 35) {
+                nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+                return
+            }
             val cur = nm.currentInterruptionFilter
             if (cur == NotificationManager.INTERRUPTION_FILTER_PRIORITY || cur == NotificationManager.INTERRUPTION_FILTER_ALARMS) {
                 nm.setInterruptionFilter(if (prev == NotificationManager.INTERRUPTION_FILTER_UNKNOWN) NotificationManager.INTERRUPTION_FILTER_ALL else prev)

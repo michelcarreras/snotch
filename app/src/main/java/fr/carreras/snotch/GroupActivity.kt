@@ -8,6 +8,7 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -261,6 +262,11 @@ class GroupActivity : Activity() {
             listOfNotNull(craved, scope).joinToString(" · ").ifEmpty { null }
         }
 
+        // Seul le membre le plus ancien peut retirer quelqu'un (le serveur le vérifie).
+        if (st.optBoolean("admin") && members != null && members.length() > 1) {
+            col.wideButton("Retirer un membre") { chooseMember(ref, members, st.optString("me")) }
+        }
+
         col.label("Règles du groupe")
         val lines = mutableListOf(
             when {
@@ -305,6 +311,33 @@ class GroupActivity : Activity() {
         col.rule(26)
         col.wideButton("Actualiser", top = 16) { refresh() }
         leaveButton(col, ref)
+    }
+
+    private fun chooseMember(ref: GroupRef, members: JSONArray, me: String) {
+        val others = (0 until members.length()).map { members.getJSONObject(it) }.filter { it.optString("id") != me }
+        AlertDialog.Builder(this)
+            .setTitle("Retirer qui ?")
+            .setItems(others.map { it.optString("name") }.toTypedArray()) { _, i ->
+                AlertDialog.Builder(this)
+                    .setMessage("Retirer ${others[i].optString("name")} du groupe ${ref.name} ? Le code d'invitation en cours ne marchera plus.")
+                    .setPositiveButton("Retirer") { _, _ -> kick(ref, others[i].optString("id")) }
+                    .setNegativeButton("Annuler", null)
+                    .show()
+            }
+            .setNegativeButton("Annuler", null)
+            .show()
+    }
+
+    private fun kick(ref: GroupRef, member: String) {
+        if (busy) return
+        busy = true
+        val body = JSONObject().put("action", "kick").put("token", ref.token).put("member", member).put("day", Store.today())
+        Group.async(store.serverUrl, body) { r, err ->
+            busy = false
+            if (r == null) { toast("Échec : $err"); return@async }
+            Group.keep(this, store, ref.token, r, named = false)
+            if (!isFinishing && !isDestroyed) render()
+        }
     }
 
     // ---------- modifier les règles du groupe ----------
@@ -414,7 +447,7 @@ class GroupActivity : Activity() {
         val body = JSONObject().put("action", "leave").put("token", ref.token)
         Group.async(store.serverUrl, body) { r, err ->
             busy = false
-            if (r != null || err == NOT_A_MEMBER) {
+            if (r != null || err == Group.NOT_A_MEMBER || err == Group.REMOVED) {
                 forget(ref)
             } else if (!isFinishing && !isDestroyed) {
                 AlertDialog.Builder(this)
@@ -479,8 +512,6 @@ class GroupActivity : Activity() {
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
 
     companion object {
-        /** Message du serveur (api.php) quand le membre n'existe plus. */
-        private const val NOT_A_MEMBER = "Tu ne fais plus partie de ce groupe"
         const val EXTRA_TOKEN = "token"
         const val EXTRA_MODE = "mode"
         const val MODE_CREATE = "create"

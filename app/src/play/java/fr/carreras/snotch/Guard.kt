@@ -60,7 +60,7 @@ object Guard {
             "Autoriser l'accès",
             Usage.hasPermission(ctx)
         ) { Usage.openSettings(it) },
-    )
+    ) + PomoAlert.exactStep(ctx)
 
     /** Page de Snotch dans les réglages d'accessibilité quand Android le permet, sinon la liste. */
     private fun openAccessibility(activity: Activity) {

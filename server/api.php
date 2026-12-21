@@ -32,6 +32,10 @@ try {
 }
 
 const INVITE_TTL = 12 * 3600;
+// Garde-fous contre le remplissage de la base.
+const MAX_CREATE_PER_HOUR = 10;
+const MAX_MEMBERS = 50;
+const MAX_ICONS = 200;
 
 // Ouvert dans un navigateur : simple test que PHP et la base fonctionnent.
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -51,8 +55,27 @@ function member(PDO $db, array $in): array {
     $st = $db->prepare('SELECT * FROM sn_members WHERE token = ?');
     $st->execute([(string)($in['token'] ?? '')]);
     $m = $st->fetch();
-    if (!$m) fail('Tu ne fais plus partie de ce groupe', 403);
+    if (!$m) {
+        $r = $db->prepare('SELECT 1 FROM sn_removed WHERE token = ?');
+        $r->execute([(string)($in['token'] ?? '')]);
+        fail($r->fetchColumn() ? 'Tu as été retiré de ce groupe' : 'Tu ne fais plus partie de ce groupe', 403);
+    }
     return $m;
+}
+
+/** Le plus ancien membre du groupe : le seul qui peut en retirer un autre. */
+function eldest(PDO $db, string $code): string {
+    $st = $db->prepare('SELECT id FROM sn_members WHERE group_code = ? ORDER BY joined_at, id LIMIT 1');
+    $st->execute([$code]);
+    return (string)$st->fetchColumn();
+}
+
+/** Efface un membre et ses données ; [$text] reste dans l'historique, sans son prénom. */
+function dropMember(PDO $db, array $m, array $by, string $text): void {
+    $db->prepare('DELETE FROM sn_events WHERE member_id = ?')->execute([$m['id']]);
+    event($db, $by, $text);
+    $db->prepare('DELETE FROM sn_members WHERE token = ?')->execute([$m['token']]);
+    $db->prepare('DELETE FROM sn_usage WHERE member_id = ?')->execute([$m['id']]);
 }
 
 function addMember(PDO $db, string $code, string $name): array {
@@ -131,7 +154,7 @@ function status(PDO $db, array $m, string $day): array {
 
     $st = $db->prepare('SELECT m.id, m.name, m.scope, m.apps, COALESCE(u.minutes, 0) AS minutes, COALESCE(u.craved, 0) AS craved
         FROM sn_members m LEFT JOIN sn_usage u ON u.member_id = m.id AND u.day = ?
-        WHERE m.group_code = ? ORDER BY m.joined_at');
+        WHERE m.group_code = ? ORDER BY m.joined_at, m.id');
     $st->execute([$day, $m['group_code']]);
     $members = array_map(function ($r) {
         $r['minutes'] = (int)$r['minutes'];
@@ -146,7 +169,7 @@ function status(PDO $db, array $m, string $day): array {
     $ev->execute([$m['group_code']]);
     $events = array_map(function ($r) { $r['at'] = (int)$r['at']; return $r; }, $ev->fetchAll());
 
-    return ['me' => $m['id'], 'group' => $group, 'members' => $members, 'events' => $events];
+    return ['me' => $m['id'], 'admin' => eldest($db, $m['group_code']) === $m['id'], 'group' => $group, 'members' => $members, 'events' => $events];
 }
 
 $day = preg_match('/^\d{4}-\d{2}-\d{2}$/', $in['day'] ?? '') ? $in['day'] : date('Y-m-d');
@@ -155,6 +178,11 @@ switch ($action) {
     case 'create':
         $name = clean((string)($in['name'] ?? ''), 40);
         if ($name === '') fail('Prénom manquant');
+        $creator = hash('sha256', 'create:' . ($_SERVER['REMOTE_ADDR'] ?? ''));
+        $f = $db->prepare('SELECT COUNT(*) FROM sn_fails WHERE who = ?');
+        $f->execute([$creator]);
+        if ((int)$f->fetchColumn() >= MAX_CREATE_PER_HOUR) fail('Trop de groupes créés, réessaie dans une heure', 429);
+        $db->prepare('INSERT INTO sn_fails (who, failed_at) VALUES (?, ?)')->execute([$creator, time()]);
         $code = rid(6);
         $r = rules($in);
         $db->prepare('INSERT INTO sn_groups (code, name, limit_min, per_member, sched_on, sched_start, sched_end, sched_days, created_at)
@@ -179,6 +207,9 @@ switch ($action) {
             $db->prepare('INSERT INTO sn_fails (who, failed_at) VALUES (?, ?)')->execute([$who, time()]);
             fail('Code inconnu ou expiré. Demande un nouveau code à un membre du groupe.', 404);
         }
+        $c = $db->prepare('SELECT COUNT(*) FROM sn_members WHERE group_code = ?');
+        $c->execute([$group['code']]);
+        if ((int)$c->fetchColumn() >= MAX_MEMBERS) fail('Ce groupe est complet', 403);
         $m = addMember($db, $group['code'], $name);
         out(status($db, $m, $day) + ['token' => $m['token']]);
 
@@ -245,10 +276,15 @@ switch ($action) {
         // publiques d'applis, rangées par nom et partagées dans le groupe.
         $m = member($db, $in);
         $n = 0;
+        $count = $db->prepare('SELECT COUNT(*) FROM sn_icons WHERE group_code = ?');
+        $known = $db->prepare('SELECT COUNT(*) FROM sn_icons WHERE group_code = ? AND name_key = ?');
         foreach ((array)($in['icons'] ?? []) as $name => $png) {
             if (++$n > 40) break;
             $key = mb_strtolower(clean((string)$name, 80));
             if ($key === '' || !is_string($png) || strlen($png) > 8000 || !preg_match('/^[A-Za-z0-9+\/=]+$/', $png)) continue;
+            $known->execute([$m['group_code'], $key]);
+            $count->execute([$m['group_code']]);
+            if (!$known->fetchColumn() && (int)$count->fetchColumn() >= MAX_ICONS) continue;
             $db->prepare('DELETE FROM sn_icons WHERE group_code = ? AND name_key = ?')->execute([$m['group_code'], $key]);
             $db->prepare('INSERT INTO sn_icons (group_code, name_key, png, updated_at) VALUES (?, ?, ?, ?)')
                ->execute([$m['group_code'], $key, $png, time()]);
@@ -271,11 +307,26 @@ switch ($action) {
     case 'leave':
         $m = member($db, $in);
         // Le prénom disparaît aussi de l'historique d'activité.
-        $db->prepare('DELETE FROM sn_events WHERE member_id = ?')->execute([$m['id']]);
-        event($db, ['name' => 'Un membre'] + $m, 'a quitté le groupe');
-        $db->prepare('DELETE FROM sn_members WHERE token = ?')->execute([$m['token']]);
-        $db->prepare('DELETE FROM sn_usage WHERE member_id = ?')->execute([$m['id']]);
+        dropMember($db, $m, ['name' => 'Un membre'] + $m, 'a quitté le groupe');
+        // Plus personne : le groupe n'est plus joignable, on efface tout.
+        if (eldest($db, $m['group_code']) === '') {
+            foreach (['sn_events', 'sn_icons'] as $t) $db->prepare("DELETE FROM $t WHERE group_code = ?")->execute([$m['group_code']]);
+            $db->prepare('DELETE FROM sn_groups WHERE code = ?')->execute([$m['group_code']]);
+        }
         out(['ok' => true]);
+
+    case 'kick':
+        $m = member($db, $in);
+        if (eldest($db, $m['group_code']) !== $m['id']) fail('Seul le membre le plus ancien peut retirer quelqu\'un', 403);
+        $q = $db->prepare('SELECT * FROM sn_members WHERE group_code = ? AND id = ?');
+        $q->execute([$m['group_code'], (string)($in['member'] ?? '')]);
+        $other = $q->fetch();
+        if (!$other || $other['id'] === $m['id']) fail('Membre introuvable', 404);
+        $db->prepare('INSERT INTO sn_removed (token, removed_at) VALUES (?, ?)')->execute([$other['token'], time()]);
+        dropMember($db, $other, $m, 'a retiré un membre');
+        // La personne retirée connaît peut-être le code d'invitation en cours.
+        $db->prepare("UPDATE sn_groups SET invite = '', invite_until = 0 WHERE code = ?")->execute([$m['group_code']]);
+        out(status($db, $m, $day));
 
     default:
         fail('Action inconnue');

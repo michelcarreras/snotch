@@ -65,7 +65,8 @@ object WeeklyReport {
         var total = 0L; var craved = 0
         for (i in 0..6) History.day(ctx, i)?.let { total += it.optLong("t"); craved += it.optInt("c") }
         var prev = 0L; var prevDays = 0
-        for (i in 7..13) History.day(ctx, i)?.let { prev += it.optLong("t"); prevDays++ }
+        // Un jour à zéro n'a pas été mesuré (avant l'installation, blocage coupé) : on ne compare que deux semaines complètes.
+        for (i in 7..13) History.day(ctx, i)?.let { if (it.optLong("t") > 0) { prev += it.optLong("t"); prevDays++ } }
 
         val start = Calendar.getInstance().apply { timeInMillis = Store.startOfDay(); add(Calendar.DAY_OF_YEAR, -6) }.timeInMillis
         val skip = Stats.skipSet(ctx)
@@ -73,7 +74,7 @@ object WeeklyReport {
             .filterKeys { it !in skip }.entries.maxByOrNull { it.value }
 
         val lines = mutableListOf<String>()
-        if (prevDays >= 4) {
+        if (prevDays == 7) {
             val diff = total - prev
             lines += when {
                 abs(diff) < 5 * 60_000L -> ctx.tv("C'est comme la semaine dernière.", "C'est comme la semaine dernière.")

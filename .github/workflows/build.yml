@@ -48,6 +48,9 @@ jobs:
             echo "$APK_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/apk.jks"
             echo "APK_KEYSTORE_FILE=$RUNNER_TEMP/apk.jks" >> "$GITHUB_ENV"
             echo "APK_KEYSTORE_PASSWORD=$APK_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "APK GitHub signé avec la clé privée."
+          else
+            echo "::warning::Pas de secret APK_KEYSTORE_BASE64 : APK signé avec la clé publique du dépôt."
           fi
 
       # Le versionCode ne peut plus être oublié : il croît à chaque exécution (toujours > 12).
