@@ -63,6 +63,21 @@ class Store(context: Context) {
     var pomoCalls: Boolean
         get() = p.getBoolean("pomo_calls", true)
         set(v) = p.edit().putBoolean("pomo_calls", v).apply()
+    /** Son de fin de concentration / de fin de pause : "" = alarme par défaut, "silent" = aucun, sinon une adresse. */
+    var pomoSoundFocus: String
+        get() = p.getString("pomo_sound_focus", "") ?: ""
+        set(v) = p.edit().putString("pomo_sound_focus", v).apply()
+    var pomoSoundBreak: String
+        get() = p.getString("pomo_sound_break", "") ?: ""
+        set(v) = p.edit().putString("pomo_sound_break", v).apply()
+    /** Vibrer à la fin de la concentration et de la pause. */
+    var pomoVibrate: Boolean
+        get() = p.getBoolean("pomo_vibrate", true)
+        set(v) = p.edit().putBoolean("pomo_vibrate", v).apply()
+    /** Garde l'écran allumé pendant une session de concentration (écran Concentration au premier plan). */
+    var pomoScreenOn: Boolean
+        get() = p.getBoolean("pomo_screen_on", false)
+        set(v) = p.edit().putBoolean("pomo_screen_on", v).apply()
     /** Applis qu'un pomodoro laisse ouvertes en plus du téléphone et des SMS. */
     var pomoAllowed: Set<String>
         get() = p.getStringSet("pomo_allowed", emptySet())!!.toSet()

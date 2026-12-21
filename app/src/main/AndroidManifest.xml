@@ -56,5 +56,6 @@
             android:theme="@style/Snotch.Block" />
 
         <receiver android:name=".WeeklyReceiver" android:exported="false" />
+        <receiver android:name=".PomoReceiver" android:exported="false" />
     </application>
 </manifest>
