@@ -163,6 +163,10 @@ class MainActivity : Activity() {
             16f, if (focus) Ui.ACCENT else Ui.MUTED, top = 10
         )
 
+        val keepOn = store.pomoScreenOn && (focus || onBreak)
+        if (keepOn) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
         val glass = HourglassView(this)
         when {
             focus -> {
@@ -179,6 +183,14 @@ class MainActivity : Activity() {
         }
         glass.onEnd = { Pomodoro.sync(this); if (!isFinishing && tab == TAB_FOCUS) render() }
         col.addView(glass, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+
+        col.addView(android.widget.Switch(this).apply {
+            text = "Garder l'écran allumé"
+            textSize = 15f
+            setTextColor(Ui.INK)
+            isChecked = store.pomoScreenOn
+            setOnCheckedChangeListener { _, on -> store.pomoScreenOn = on; render() }
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
 
         if (focus) {
             val stopLabel = if (pomoOn) "Arrêter le pomodoro" else "Arrêter la concentration"
@@ -198,6 +210,9 @@ class MainActivity : Activity() {
             return
         }
 
+        if (onBreak) {
+            col.wideButton("Arrêter le pomodoro", top = 16) { Pomodoro.stop(this, store); render() }
+        }
         col.wideButton("Lancer un pomodoro de $pomo min", primary = true, top = 16) { askThenStart() }
         stepperRow(col, "Concentration", "$pomo min") { store.pomoFocusMin += it * 5; render() }
         stepperRow(col, "Pause", "${store.pomoBreakMin} min") { store.pomoBreakMin += it; render() }

@@ -17,6 +17,7 @@ import android.widget.Toast
 /** Réglages de l'appli, ouverts par la roue dentée de l'écran principal. */
 class SettingsActivity : Activity() {
 
+
     private lateinit var store: Store
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -103,6 +104,36 @@ class SettingsActivity : Activity() {
         col.wideButton("Applis autorisées pendant une concentration", top = 8) {
             startActivity(Intent(this, AppsActivity::class.java).putExtra(AppsActivity.EXTRA_POMO, true))
         }
+
+        col.label("Son et vibration")
+        col.text(tv("Joués quand la concentration se termine (début de la pause) et quand la pause se termine.",
+            "Joués quand la concentration se termine (début de la pause) et quand la pause se termine."), 14f, Ui.MUTED, top = 6)
+        col.wideButton("Fin de concentration : ${PomoAlert.soundName(this, store.pomoSoundFocus)}", top = 10) { pickSound(REQ_SOUND_FOCUS, store.pomoSoundFocus) }
+        col.wideButton("Fin de pause : ${PomoAlert.soundName(this, store.pomoSoundBreak)}", top = 8) { pickSound(REQ_SOUND_BREAK, store.pomoSoundBreak) }
+        toggle(col, "Vibration", store.pomoVibrate, "Fait vibrer le téléphone à la fin de la concentration et de la pause.") { store.pomoVibrate = it }
+    }
+
+    private fun pickSound(req: Int, current: String) {
+        val cur: Uri? = PomoAlert.soundUri(current)
+        startActivityForResult(Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER)
+            .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE,
+                android.media.RingtoneManager.TYPE_ALARM or android.media.RingtoneManager.TYPE_NOTIFICATION)
+            .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+            .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI,
+                android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM))
+            .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
+            .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, cur), req)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if ((requestCode != REQ_SOUND_FOCUS && requestCode != REQ_SOUND_BREAK) || resultCode != RESULT_OK || data == null) return
+        val u: Uri? = data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+        val default = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM)
+        val raw = when (u) { null -> "silent"; default -> ""; else -> u.toString() }
+        if (requestCode == REQ_SOUND_FOCUS) store.pomoSoundFocus = raw else store.pomoSoundBreak = raw
+        render()
     }
 
     private fun blocage(col: LinearLayout) {
@@ -232,5 +263,7 @@ class SettingsActivity : Activity() {
 
     companion object {
         const val PRIVACY_URL = "https://github.com/michelcarreras/snotch/blob/main/PRIVACY.md"
+        private const val REQ_SOUND_FOCUS = 31
+        private const val REQ_SOUND_BREAK = 32
     }
 }

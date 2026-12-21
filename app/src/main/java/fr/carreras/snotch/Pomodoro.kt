@@ -24,6 +24,7 @@ object Pomodoro {
         store.focusStart = now
         store.focusUntil = now + (minutes ?: store.pomoFocusMin) * 60_000L
         store.pomoEnd = if (minutes == null) store.focusUntil else 0
+        PomoAlert.schedule(ctx, store)
         sync(ctx)
     }
 
@@ -32,6 +33,7 @@ object Pomodoro {
         store.focusUntil = 0
         store.pomoEnd = 0
         store.focusStart = 0
+        PomoAlert.cancel(ctx)
         sync(ctx)
     }
 
