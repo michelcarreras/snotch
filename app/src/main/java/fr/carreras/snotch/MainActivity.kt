@@ -353,6 +353,12 @@ class MainActivity : Activity() {
     }
 
     private val stats = Stats.State()
+    private val swipe by lazy { Stats.daySwipe(this, stats) { render() } }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (tab == TAB_TIME) swipe.feed(ev)
+        return super.dispatchTouchEvent(ev)
+    }
 
     private fun timeTab(col: LinearLayout) {
         val b = Stats.build(this, col, stats, null) { render() }
