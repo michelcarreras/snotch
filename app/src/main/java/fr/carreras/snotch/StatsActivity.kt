@@ -2,6 +2,7 @@ package fr.carreras.snotch
 
 import android.app.Activity
 import android.os.Bundle
+import android.view.MotionEvent
 
 /** Temps d'écran d'une seule appli : même graphique que l'onglet Temps. */
 class StatsActivity : Activity() {
@@ -9,6 +10,9 @@ class StatsActivity : Activity() {
 
     private val state = Stats.State()
     private lateinit var pkg: String
+    private val swipe by lazy { Stats.DaySwipe(this, state) { render() } }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean { swipe.feed(ev); return super.dispatchTouchEvent(ev) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
