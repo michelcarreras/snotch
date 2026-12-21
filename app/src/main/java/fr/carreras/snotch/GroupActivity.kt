@@ -223,6 +223,15 @@ class GroupActivity : Activity() {
         col.bar(if (limit == 0) 1f else total.toFloat() / limit, 6)
         col.text("$total min utilisées sur $limit.", 15f, Ui.MUTED, top = 8)
 
+        col.label("Membres")
+        MemberBars.add(col, st, limit, maxIcons = 10, missing = { fetchIcons(ref, it) }) { m, mine ->
+            val n = m.optInt("craved")
+            val craved = if (n > 0) "$n craquage${if (n > 1) "s" else ""}" else null
+            val scope = memberScope(m, mine)
+            // Les icônes montrent les applis ; le texte reste pour les noms que cet appareil ne connaît pas.
+            listOfNotNull(craved, scope).joinToString(" · ").ifEmpty { null }
+        }
+
         col.label("Règles du groupe")
         val lines = mutableListOf(
             if (limit == 0) "Applis bloquées toute la journée" else "Temps commun : ${Store.duration(limit * 60_000L)} par jour"
@@ -239,15 +248,6 @@ class GroupActivity : Activity() {
         scopeSection(col, ref)
 
         inviteSection(col, ref)
-
-        col.label("Membres")
-        MemberBars.add(col, st, limit, maxIcons = 10, missing = { fetchIcons(ref, it) }) { m, mine ->
-            val n = m.optInt("craved")
-            val craved = if (n > 0) "$n craquage${if (n > 1) "s" else ""}" else null
-            val scope = memberScope(m, mine)
-            // Les icônes montrent les applis ; le texte reste pour les noms que cet appareil ne connaît pas.
-            listOfNotNull(craved, scope).joinToString(" · ").ifEmpty { null }
-        }
 
         if (!Notif.allowed(this)) {
             col.text(tv("Les alertes du groupe sont coupées : tu ne sauras pas quand quelqu'un craque.",
