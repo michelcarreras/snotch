@@ -361,10 +361,24 @@ class MainActivity : Activity() {
     }
 
     private val stats = Stats.State()
-    private val swipe by lazy { Stats.daySwipe(this, stats) { render() } }
+    /**
+     * Glisser sur l'écran passe à l'onglet voisin. Sur Temps en vue Jour, le glissement change d'abord de jour,
+     * et ne passe à l'onglet voisin qu'une fois au bout de la plage (aujourd'hui, ou 6 jours en arrière).
+     */
+    private val swipe by lazy {
+        HSwipe(this) { d ->
+            val off = stats.dayOffset + d
+            if (tab == TAB_TIME && !stats.week && off <= 0 && off >= -Stats.MAX_BACK) {
+                stats.dayOffset = off; render(); HSwipe.PART
+            } else {
+                val n = tab + d
+                if (n !in tabs.indices) HSwipe.NO else { tab = n; render(); HSwipe.PAGE }
+            }
+        }
+    }
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
-        if (tab == TAB_TIME) swipe.feed(ev)
+        swipe.feed(ev)
         return super.dispatchTouchEvent(ev)
     }
 
@@ -375,8 +389,8 @@ class MainActivity : Activity() {
         val top = Usage.range(this, b.first(), to).filterKeys { it !in skip }.filterValues { it >= 2 * 60_000L }
             .entries.sortedByDescending { it.value }
         col.label(if (stats.week) "Sur la semaine" else "Par appli", 24)
-        if (top.isEmpty()) col.text("Rien à afficher pour l'instant.", 15f, Ui.MUTED, top = 8)
-        top.forEach { (pkg, ms) -> appLine(col, pkg, Store.duration(ms)).setOnClickListener { Stats.open(this, pkg) } }
+        if (top.isEmpty()) col.text("Rien à afficher pour l'instant.", 15f, Ui.MUTED, top = 8).tag = HSwipe.SLIDE
+        top.forEach { (pkg, ms) -> appLine(col, pkg, Store.duration(ms)).apply { tag = HSwipe.SLIDE; setOnClickListener { Stats.open(this@MainActivity, pkg) } } }
     }
 
     override fun onPause() {
