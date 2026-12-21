@@ -410,7 +410,7 @@ class GroupActivity : Activity() {
     }
 
     /**
-     * Code d'invitation : seule façon d'entrer dans le groupe. Valable 48 h ; tout membre peut en
+     * Code d'invitation : seule façon d'entrer dans le groupe. Valable 12 h ; tout membre peut en
      * créer un nouveau, qui remplace l'ancien.
      */
     private fun inviteSection(col: LinearLayout, ref: GroupRef) {
