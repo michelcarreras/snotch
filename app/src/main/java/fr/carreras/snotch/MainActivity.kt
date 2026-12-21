@@ -144,7 +144,6 @@ class MainActivity : Activity() {
     private fun focusTab(col: LinearLayout) {
         val now = System.currentTimeMillis()
         val focus = Pomodoro.active(store)
-        val pomoOn = focus && Pomodoro.isPomodoro(store)
         val breakEnd = store.pomoEnd + store.pomoBreakMin * 60_000L
         val onBreak = !focus && store.pomoEnd != 0L && now >= store.pomoEnd && now < breakEnd
         val pomo = store.pomoFocusMin
@@ -173,7 +172,7 @@ class MainActivity : Activity() {
                 val t0 = store.focusStart
                 glass.start = if (t0 in 1 until store.focusUntil) t0 else store.focusUntil - pomo * 60_000L
                 glass.end = store.focusUntil
-                glass.label = if (pomoOn) "Concentration" else "Session"
+                glass.label = "Concentration"
             }
             onBreak -> {
                 glass.start = store.pomoEnd; glass.end = breakEnd
@@ -193,7 +192,7 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
 
         if (focus) {
-            val stopLabel = if (pomoOn) "Arrêter le pomodoro" else "Arrêter la concentration"
+            val stopLabel = "Arrêter le pomodoro"
             if (store.strictFocus) {
                 col.text("Mode strict : impossible d'arrêter avant la fin.", 14f, Ui.MUTED, top = 16)
                 return
@@ -215,7 +214,7 @@ class MainActivity : Activity() {
         }
         col.wideButton("Lancer un pomodoro de $pomo min", primary = true, top = 16) { askThenStart() }
         stepperRow(col, "Concentration", "$pomo min") { store.pomoFocusMin += it * 5; render() }
-        stepperRow(col, "Pause", "${store.pomoBreakMin} min") { store.pomoBreakMin += it; render() }
+        if (store.pomoChain) stepperRow(col, "Pause", "${store.pomoBreakMin} min") { store.pomoBreakMin += it; render() }
         col.addView(android.widget.Switch(this).apply {
             text = "Téléphone et SMS restent ouverts"
             textSize = 15f
@@ -232,22 +231,27 @@ class MainActivity : Activity() {
             col.wideButton("Autoriser Ne pas déranger", top = 8) { Pomodoro.openDndSettings(this) }
         }
 
-        col.label("D'une traite")
-        col.text(tv("Même fermeture que le pomodoro, mêmes applis autorisées, mais sans pause.",
-            "Même fermeture que le pomodoro, mêmes applications autorisées, mais sans pause."), 14f, Ui.MUTED, top = 6)
-        col.buttonRow("50 min" to { askThenStart(50) }, "1 h" to { askThenStart(60) }, "2 h" to { askThenStart(120) })
+        col.wideButton(if (store.pomoChain) "Mode : enchaîner avec des pauses" else "Mode : un seul pomodoro", top = 14) {
+            store.pomoChain = !store.pomoChain; render()
+        }
+        col.text(
+            if (store.pomoChain) tv("Concentration et pause se suivent jusqu'à ce que tu arrêtes. Touche le bouton pour ne faire qu'un seul pomodoro.",
+                "Concentration et pause se suivent jusqu'à ce que vous arrêtiez. Touchez le bouton pour ne faire qu'un seul pomodoro.")
+            else tv("Le pomodoro s'arrête à la fin de la concentration. Touche le bouton pour enchaîner avec des pauses.",
+                "Le pomodoro s'arrête à la fin de la concentration. Touchez le bouton pour enchaîner avec des pauses."),
+            14f, Ui.MUTED, top = 6)
     }
 
-    /** Propose une fois d'autoriser Ne pas déranger avant la première session. [minutes] null = pomodoro. */
-    private fun askThenStart(minutes: Int? = null) {
-        if (Pomodoro.dndGranted(this) || store.dndAsked) { Pomodoro.start(this, store, minutes); render(); return }
+    /** Propose une fois d'autoriser Ne pas déranger avant la première session. */
+    private fun askThenStart() {
+        if (Pomodoro.dndGranted(this) || store.dndAsked) { Pomodoro.start(this, store); render(); return }
         store.dndAsked = true
         android.app.AlertDialog.Builder(this)
             .setTitle("Couper les notifications ?")
             .setMessage(tv("Pour couper les notifications pendant la session, Android demande d'autoriser Snotch à régler Ne pas déranger. Tu peux aussi lancer sans.",
                 "Pour couper les notifications pendant la session, Android demande d'autoriser Snotch à régler Ne pas déranger. Vous pouvez aussi lancer sans."))
             .setPositiveButton("Autoriser") { _, _ -> Pomodoro.openDndSettings(this) }
-            .setNegativeButton("Lancer sans") { _, _ -> Pomodoro.start(this, store, minutes); render() }
+            .setNegativeButton("Lancer sans") { _, _ -> Pomodoro.start(this, store); render() }
             .show()
     }
 

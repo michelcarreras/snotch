@@ -93,7 +93,7 @@ class SettingsActivity : Activity() {
 
     private fun concentration(col: LinearLayout) {
         toggle(col, "Mode strict", store.strictFocus,
-            "Une fois lancée, une concentration (pomodoro ou d'une traite) ne peut plus être arrêtée avant la fin."
+            "Une fois lancé, un pomodoro ne peut plus être arrêté avant la fin."
         ) {
             if (!it && Pomodoro.locked(store)) {
                 Toast.makeText(this, "Le mode strict reste activé jusqu'à la fin de la session.", Toast.LENGTH_LONG).show()
