@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.DashPathEffect
 import android.graphics.RectF
+import android.app.Activity
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -33,6 +34,12 @@ object Stats {
             c.add(Calendar.DAY_OF_YEAR, st.dayOffset)
             LongArray(25) { val t = c.timeInMillis; c.add(Calendar.HOUR_OF_DAY, 1); t }
         }
+    }
+
+    /** Glisser sur l'écran change de jour : vers la droite on recule, vers la gauche on avance. */
+    fun daySwipe(act: Activity, st: State, onChange: () -> Unit) = HSwipe(act) { d ->
+        if (st.week || st.dayOffset + d > 0 || st.dayOffset + d < -MAX_BACK) false
+        else { st.dayOffset += d; onChange(); true }
     }
 
     fun skipSet(ctx: Context): Set<String> =

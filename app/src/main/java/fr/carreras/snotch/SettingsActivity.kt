@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.graphics.Color
+import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
 import android.widget.HorizontalScrollView
@@ -33,6 +34,14 @@ class SettingsActivity : Activity() {
     private val tabs = listOf("Concentration", "Blocage", "Groupe", "Affichage", "À propos")
     private var tab = 0
 
+    /** Glisser sur l'écran passe à l'onglet voisin. */
+    private val swipe by lazy { HSwipe(this) { d ->
+        val n = tab + d
+        if (n !in tabs.indices) false else { tab = n; render(); true }
+    } }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean { swipe.feed(ev); return super.dispatchTouchEvent(ev) }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt("tab", tab)
@@ -41,6 +50,7 @@ class SettingsActivity : Activity() {
     /** Onglets par thème, sous l'en-tête, défilables si l'écran est étroit. */
     private fun tabStrip(): View {
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        var selected: View? = null
         tabs.forEachIndexed { i, name ->
             val on = i == tab
             val item = LinearLayout(this).apply {
@@ -56,8 +66,11 @@ class SettingsActivity : Activity() {
             item.addView(View(this).apply { setBackgroundColor(if (on) Ui.ACCENT else Color.TRANSPARENT) },
                 LinearLayout.LayoutParams(-1, dp(3)))
             bar.addView(item)
+            if (on) selected = item
         }
         val scroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(bar) }
+        // l'onglet choisi (au toucher ou en glissant) doit rester visible
+        scroll.post { selected?.let { scroll.scrollTo(it.left - dp(24), 0) } }
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(scroll)
