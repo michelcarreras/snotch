@@ -15,12 +15,14 @@ import android.widget.TextView
 
 /**
  * Accueil du premier lancement, en trois écrans : objectif, applis, autorisations (obligatoires d'abord, facultatives ensuite).
- * On peut le revoir depuis les Paramètres.
+ * Revu depuis les Paramètres ([EXTRA_REVIEW]), il ne montre que les explications et les autorisations :
+ * il ne touche à aucune règle.
  */
 class OnboardingActivity : Activity() {
 
     private lateinit var store: Store
     private var screen = 0
+    private val review get() = intent.getBooleanExtra(EXTRA_REVIEW, false)
     private var suggested: List<Apps.Info>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,6 +48,11 @@ class OnboardingActivity : Activity() {
 
     private fun render() {
         val col = page(back = false)
+        if (review) {
+            col.label("Étape ${screen + 1} sur 2", 4)
+            if (screen == 0) howScreen(col) else permissionsScreen(col)
+            return
+        }
         col.label("Étape ${screen + 1} sur 3", 4)
         when (screen) {
             0 -> goalScreen(col)
@@ -57,6 +64,25 @@ class OnboardingActivity : Activity() {
     private fun nav(col: LinearLayout, primaryLabel: String, onNext: () -> Unit) {
         col.wideButton(primaryLabel, primary = true, top = 28) { onNext() }
         if (screen > 0) col.wideButton("Retour", top = 8) { screen--; render() }
+    }
+
+    // --- comment ça marche (revu depuis les Paramètres) ---
+
+    private fun howScreen(col: LinearLayout) {
+        col.title("Comment marche Snotch")
+        col.label(tv("Tes règles", "Vos règles"))
+        col.text(tv("Une règle ferme une ou plusieurs applis : toujours, après un temps par jour, ou à certaines heures. Si plusieurs règles touchent la même appli, la plus stricte bloque.",
+            "Une règle ferme une ou plusieurs applications : toujours, après un temps par jour, ou à certaines heures. Si plusieurs règles touchent la même application, la plus stricte bloque."), 16f, top = 6)
+        col.label("Ouvrir quand même")
+        col.text(tv("Devant une appli fermée, tu peux attendre 15 secondes et l'ouvrir quelques minutes. C'est un craquage : ta série repart de zéro si la règle est à toi, et le groupe est prévenu si c'est lui qui bloque.",
+            "Devant une application fermée, vous pouvez attendre 15 secondes et l'ouvrir quelques minutes. C'est un craquage : votre série repart de zéro si la règle est à vous, et le groupe est prévenu si c'est lui qui bloque."), 16f, top = 6)
+        col.label("Groupes")
+        col.text("Une limite à plusieurs : un temps commun à partager, ou la même limite pour chacun.", 16f, top = 6)
+        col.label("Concentration")
+        col.text(tv("Le pomodoro ferme tout sauf tes applis toujours autorisées, et coupe les notifications si tu l'as permis.",
+            "Le pomodoro ferme tout sauf vos applications toujours autorisées, et coupe les notifications si vous l'avez permis."), 16f, top = 6)
+        nav(col, "Suivant") { screen = 1; render() }
+        col.wideButton("Fermer", top = 8) { finish() }
     }
 
     // --- 1. objectif ---
@@ -71,7 +97,7 @@ class OnboardingActivity : Activity() {
 
         col.label(tv("Ton objectif par jour", "Votre objectif par jour"))
         val value = col.text(limitText(), 48f, Ui.INK, Ui.DISPLAY, 6)
-        fun set(min: Int) { store.dailyLimitMin = min; value.text = limitText() }
+        fun set(min: Int) { store.dailyLimitMin = min.coerceAtLeast(15); value.text = limitText() }
         col.buttonRow(
             "30 min" to { set(30) }, "1 h" to { set(60) }, "2 h" to { set(120) }, "3 h" to { set(180) }, top = 10
         )
@@ -90,7 +116,7 @@ class OnboardingActivity : Activity() {
     }
 
     private fun limitText() =
-        if (store.dailyLimitMin == 0) "0 min" else Store.duration(store.dailyLimitMin * 60_000L)
+        Store.duration(store.dailyLimitMin * 60_000L)
 
     // --- 2. applis ---
 
@@ -189,14 +215,14 @@ class OnboardingActivity : Activity() {
         col.label("Facultatif", 28)
         optional.forEach(::show)
         val ready = Guard.ready(this)
-        if (!ready) {
+        if (!ready && !review) {
             col.text(
                 tv("Tu peux passer cette étape : Snotch s'ouvrira avec un bandeau qui te proposera de l'activer plus tard.",
                     "Vous pouvez passer cette étape : Snotch s'ouvrira avec un bandeau qui vous proposera de l'activer plus tard."),
                 14f, Ui.MUTED, top = 24
             )
         }
-        nav(col, if (ready) "Terminer" else "Terminer quand même") { finishOnboarding() }
+        nav(col, if (ready || review) "Terminer" else "Terminer quand même") { finishOnboarding() }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -205,9 +231,15 @@ class OnboardingActivity : Activity() {
     }
 
     private fun finishOnboarding() {
+        if (review) { finish(); return }
         store.onboarded = true
         startActivity(Intent(this, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         finish()
+    }
+
+    companion object {
+        /** Revu depuis les Paramètres : explications et autorisations seulement. */
+        const val EXTRA_REVIEW = "review"
     }
 }

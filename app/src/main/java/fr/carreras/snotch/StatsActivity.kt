@@ -1,6 +1,7 @@
 package fr.carreras.snotch
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 import android.view.MotionEvent
 
@@ -31,5 +32,17 @@ class StatsActivity : Activity() {
     private fun render() {
         val col = page(Apps.label(this, pkg))
         Stats.build(this, col, state, pkg) { render() }
+        if (pkg == packageName || pkg in Apps.settings(this)) return
+        val rules = Store(this).rules.filter { it.hasApps && Rules.ruleCovers(this, it)(pkg) }
+        if (rules.isNotEmpty()) col.label(if (rules.size > 1) "Déjà dans ces règles" else "Déjà dans cette règle")
+        rules.forEach { r ->
+            col.wideButton(r.name.ifBlank { "Règle sans nom" }, top = 8) {
+                startActivity(Intent(this, RuleActivity::class.java).putExtra(AppsActivity.EXTRA_RULE, r.id))
+            }
+        }
+        col.wideButton(if (rules.isEmpty()) "Limiter cette appli" else "Ajouter une règle pour elle seule",
+            primary = rules.isEmpty(), top = 20) {
+            startActivity(Intent(this, RuleActivity::class.java).putExtra(AppsActivity.EXTRA_APPS, arrayOf(pkg)))
+        }
     }
 }

@@ -81,8 +81,8 @@ object Guard {
             "et compter le temps que tu passes sur chaque appli.\n\n" +
             "Le service lit uniquement le nom de l'appli au premier plan et l'heure à laquelle elle s'ouvre. " +
             "Il ne lit pas le contenu de l'écran, ni ce que tu tapes, ni tes messages. Ces informations restent " +
-            "sur ton téléphone, sauf en mode groupe : ton groupe voit ton temps total du jour, et si tu forces " +
-            "un blocage, le nom de l'appli est envoyé au serveur de ton groupe.\n\n" +
+            "sur ton téléphone, sauf en mode groupe : ton groupe voit ton temps total du jour, le nombre " +
+            "de fois où tu as forcé un blocage et le nom des applis que tu choisis d'y faire compter.\n\n" +
             "Dans les réglages qui vont s'ouvrir, active Snotch (s'il n'apparaît pas tout de suite, " +
             "cherche-le sous « Applis installées » ou « Services téléchargés »).\n\n" +
             "Tu pourras le désactiver à tout moment au même endroit : le blocage et le comptage s'arrêteront alors.",
@@ -91,8 +91,8 @@ object Guard {
             "et compter le temps que vous passez sur chaque application.\n\n" +
             "Le service lit uniquement le nom de l'application au premier plan et l'heure à laquelle elle s'ouvre. " +
             "Il ne lit pas le contenu de l'écran, ni ce que vous tapez, ni vos messages. Ces informations restent " +
-            "sur votre téléphone, sauf en mode groupe : votre groupe voit votre temps total du jour, et si vous forcez " +
-            "un blocage, le nom de l'application est envoyé au serveur de votre groupe.\n\n" +
+            "sur votre téléphone, sauf en mode groupe : votre groupe voit votre temps total du jour, le nombre " +
+            "de fois où vous avez forcé un blocage et le nom des applications que vous choisissez d'y faire compter.\n\n" +
             "Dans les réglages qui vont s'ouvrir, activez Snotch (s'il n'apparaît pas tout de suite, " +
             "cherchez-le sous « Applications installées » ou « Services téléchargés »).\n\n" +
             "Vous pourrez le désactiver à tout moment au même endroit : le blocage et le comptage s'arrêteront alors."

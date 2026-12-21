@@ -223,7 +223,7 @@ class MainActivity : Activity() {
             isChecked = store.pomoCalls
             setOnCheckedChangeListener { _, on -> store.pomoCalls = on }
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
-        col.wideButton("Applis autorisées (${store.pomoAllowed.size})", top = 10) {
+        col.wideButton("Toujours autorisées (${store.alwaysAllowed.size})", top = 10) {
             startActivity(Intent(this, AppsActivity::class.java).putExtra(AppsActivity.EXTRA_POMO, true))
         }
         if (!dnd) {
@@ -279,10 +279,10 @@ class MainActivity : Activity() {
         History.streak(this)?.let { n ->
             col.text(
                 when (n) {
-                    0 -> tv("Série interrompue aujourd'hui : tu as dépassé une règle. Demain, on repart.",
-                        "Série interrompue aujourd'hui : vous avez dépassé une règle. Demain, on repart.")
-                    1 -> tv("1 jour sans dépasser tes règles.", "1 jour sans dépasser vos règles.")
-                    else -> tv("$n jours de suite sans dépasser tes règles.", "$n jours de suite sans dépasser vos règles.")
+                    0 -> tv("Série interrompue aujourd'hui : tu as forcé une de tes règles. Demain, on repart.",
+                        "Série interrompue aujourd'hui : vous avez forcé une de vos règles. Demain, on repart.")
+                    1 -> tv("1 jour sans forcer tes règles.", "1 jour sans forcer vos règles.")
+                    else -> tv("$n jours de suite sans forcer tes règles.", "$n jours de suite sans forcer vos règles.")
                 },
                 15f, if (n == 0) Ui.MUTED else Ui.OK, Ui.BODY_BOLD, 6
             )
@@ -317,17 +317,18 @@ class MainActivity : Activity() {
 
         val used = Rules.ruleUsedMs(this, r, usage)
         box.text(when {
-            !r.hasLimit -> "Sans limite par jour"
-            r.limitMin == 0 -> "Bloquée toute la journée"
+            r.limitMin == 0 -> "Toujours bloquée"
+            !r.hasLimit && r.schedOn -> "Bloquée à certaines heures"
+            !r.hasLimit -> "Ne bloque rien pour l'instant"
             else -> "${Store.duration(used)} sur ${Store.duration(r.limitMin * 60_000L)} par jour"
         }, 18f, Ui.INK, Ui.BODY_BOLD, 4)
-        if (r.schedOn) box.text("Plage bloquée ${r.schedule.describe()}", 14f, Ui.MUTED, top = 2)
+        if (r.schedOn && r.limitMin != 0) box.text("Plage bloquée ${r.schedule.describe()}", 14f, Ui.MUTED, top = 2)
         if (r.hasLimit && r.limitMin > 0) box.bar(used.toFloat() / (r.limitMin * 60_000L), 6)
         if (r.hasApps && !r.hasLimit && !r.schedOn) {
-            box.text("Ni limite ni plage : cette règle ne ferme rien, sauf pendant une session de concentration.", 14f, Ui.MUTED, top = 4)
+            box.text(tv("Touche-la pour choisir quand elle bloque.", "Touchez-la pour choisir quand elle bloque."), 14f, Ui.MUTED, top = 4)
         }
         if (r.allPhone) {
-            box.text("Tout le téléphone, sauf appels et SMS", 14f, Ui.MUTED, top = 4)
+            box.text("Tout le téléphone, sauf appels, SMS et applis toujours autorisées", 14f, Ui.MUTED, top = 4)
             // Les trois applis qui pèsent le plus aujourd'hui, pour voir où part le temps.
             val covers = Rules.ruleCovers(this, r)
             usage.entries.filter { covers(it.key) && it.value >= 60_000L }.sortedByDescending { it.value }.take(3)
@@ -344,8 +345,8 @@ class MainActivity : Activity() {
     private fun groupTab(col: LinearLayout) {
         val groups = store.groups
         if (groups.isEmpty()) {
-            col.text(tv("Réduis ton temps d'écran à plusieurs : un temps commun, et le groupe est prévenu quand quelqu'un craque.",
-                "Réduisez votre temps d'écran à plusieurs : un temps commun, et le groupe est prévenu quand quelqu'un craque."), 15f, Ui.MUTED, top = 10)
+            col.text(tv("Réduis ton temps d'écran à plusieurs : un temps commun ou la même limite pour chacun, et le groupe est prévenu quand quelqu'un craque.",
+                "Réduisez votre temps d'écran à plusieurs : un temps commun ou la même limite pour chacun, et le groupe est prévenu quand quelqu'un craque."), 15f, Ui.MUTED, top = 10)
         }
         for (g in groups) {
             val box = card {
@@ -355,7 +356,8 @@ class MainActivity : Activity() {
             box.text(g.name, 18f, Ui.INK, Ui.BODY_BOLD)
             val lines = mutableListOf("$n membre${if (n > 1) "s" else ""}")
             Rules.groupBudget(this, store, g)?.let {
-                lines += "${Store.duration(it.remainingMs)} restantes sur ${Store.duration(it.limitMs)}"
+                val left = "${Store.duration(it.remainingMs)} sur ${Store.duration(it.limitMs)}"
+                lines += if (it.each) tv("il te reste $left", "il vous reste $left") else "il reste $left en commun"
             }
             if (g.schedule.on) lines += "plage bloquée ${g.schedule.describe()}"
             box.text(lines.joinToString(" · "), 14f, Ui.MUTED, top = 2)
@@ -369,10 +371,11 @@ class MainActivity : Activity() {
             }
             col.addCard(box)
         }
-        col.wideButton(if (groups.isEmpty()) "Créer ou rejoindre un groupe" else "Créer ou rejoindre un autre groupe",
-            primary = groups.isEmpty(), top = 20) {
-            startActivity(Intent(this, GroupActivity::class.java))
+        val open = { mode: String ->
+            startActivity(Intent(this, GroupActivity::class.java).putExtra(GroupActivity.EXTRA_MODE, mode))
         }
+        col.wideButton("Créer un groupe", primary = groups.isEmpty(), top = 20) { open(GroupActivity.MODE_CREATE) }
+        col.wideButton("Rejoindre un groupe", top = 8) { open(GroupActivity.MODE_JOIN) }
     }
 
     private val stats = Stats.State()
