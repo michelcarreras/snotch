@@ -122,15 +122,13 @@ class BlockActivity : Activity() {
             setImageDrawable(Apps.icon(this@BlockActivity, pkg))
             alpha = 0.5f
         }, LinearLayout.LayoutParams(dp(56), dp(56)))
-        val pomo = Pomodoro.isPomodoro(store)
-        val stopLabel = if (pomo) "Arrêter le pomodoro" else "Arrêter la concentration"
+        val stopLabel = "Arrêter le pomodoro"
         col.text("Pas maintenant.", 48f, Ui.ACCENT, Ui.DISPLAY, 18)
-        col.text(if (pomo) tv("Tu es en plein pomodoro, $label peut attendre.", "Vous êtes en plein pomodoro, $label peut attendre.")
-            else tv("Tu es en pleine concentration, $label peut attendre.", "Vous êtes en pleine concentration, $label peut attendre."),
+        col.text(tv("Tu es en plein pomodoro, $label peut attendre.", "Vous êtes en plein pomodoro, $label peut attendre."),
             20f, Color.WHITE, Ui.BODY_BOLD, 8)
         val left = ((store.focusUntil - System.currentTimeMillis()) / 60_000L + 1).coerceAtLeast(1)
         col.text("Encore $left min, jusqu'à ${Rules.clock(store.focusUntil)}.", 16f, Color.parseColor("#B8B3A7"), top = 10)
-        col.wideButton(if (pomo) "Retourner au pomodoro" else "Retourner à la concentration", primary = true, top = 40) {
+        col.wideButton("Retourner au pomodoro", primary = true, top = 40) {
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             finish()
         }.minHeight = dp(54)

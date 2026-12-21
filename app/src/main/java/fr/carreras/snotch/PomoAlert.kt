@@ -53,7 +53,7 @@ object PomoAlert {
         val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         if (store.focusUntil <= System.currentTimeMillis()) return
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, store.focusUntil, pending(ctx, FOCUS_END))
-        if (Pomodoro.isPomodoro(store))
+        if (store.pomoEnd != 0L)
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, store.pomoEnd + store.pomoBreakMin * 60_000L, pending(ctx, BREAK_END))
     }
 
@@ -68,8 +68,8 @@ object PomoAlert {
         val pomo = store.pomoEnd != 0L
         val (title, text, raw) = if (kind == FOCUS_END) {
             if (pomo) Triple("Pause", "Concentration terminée, c'est la pause.", store.pomoSoundFocus)
-            else Triple("Concentration terminée", "Tu peux reprendre ton téléphone.", store.pomoSoundFocus)
-        } else Triple("Pause terminée", "On reprend ?", store.pomoSoundBreak)
+            else Triple("Pomodoro terminé", "Tu peux reprendre ton téléphone.", store.pomoSoundFocus)
+        } else Triple("Pause terminée", if (store.pomoLoop) "C'est reparti pour une concentration." else "On reprend ?", store.pomoSoundBreak)
 
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Fin de concentration et de pause", NotificationManager.IMPORTANCE_DEFAULT).apply {
@@ -114,8 +114,12 @@ class PomoReceiver : BroadcastReceiver() {
         val now = System.currentTimeMillis()
         // Session arrêtée entre-temps : on ne sonne pas.
         val valid = if (kind == PomoAlert.FOCUS_END) store.focusUntil != 0L && now >= store.focusUntil - 5_000
-        else store.pomoEnd != 0L && now >= store.pomoEnd + store.pomoBreakMin * 60_000L - 5_000
+        else store.pomoEnd != 0L && (store.pomoLoop || now >= store.pomoEnd + store.pomoBreakMin * 60_000L - 5_000)
         if (!valid) return
+        if (kind == PomoAlert.BREAK_END && store.pomoLoop) {
+            Pomodoro.advance(store, now + 5_000)
+            PomoAlert.schedule(ctx, store)
+        }
         Pomodoro.sync(ctx)
         val pr = goAsync()
         PomoAlert.fire(ctx, kind) { pr.finish() }

@@ -93,7 +93,7 @@ class SettingsActivity : Activity() {
 
     private fun concentration(col: LinearLayout) {
         toggle(col, "Mode strict", store.strictFocus,
-            "Une fois lancée, une concentration (pomodoro ou d'une traite) ne peut plus être arrêtée avant la fin."
+            "Une fois lancée, un pomodoro ne peut plus être arrêtée avant la fin."
         ) { store.strictFocus = it }
         stepper(col, "Durée de concentration (pomodoro)",
             { "${store.pomoFocusMin} min" }, 5) { store.pomoFocusMin += it }

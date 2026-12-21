@@ -6,32 +6,47 @@ import android.content.Intent
 import android.provider.Settings
 
 /**
- * Une session de concentration, pomodoro (suivi d'une pause) ou bloc de 50 min à 2 h : pendant la session, plus aucune notification (Ne pas déranger)
- * et plus aucune autre appli que celles qu'on laisse passer. On n'en sort qu'en l'arrêtant,
- * après un avertissement (écran de blocage ou onglet Concentration).
+ * Un pomodoro : pendant la concentration, plus aucune notification (Ne pas déranger)
+ * et plus aucune autre appli que celles qu'on laisse passer. Soit un seul pomodoro, qui s'arrête à la fin de la concentration,
+ * soit une série où chaque pause est suivie d'une nouvelle concentration, jusqu'à l'arrêt.
+ * On n'en sort qu'en l'arrêtant, après un avertissement (écran de blocage ou onglet Concentration).
  */
 object Pomodoro {
 
-    /** Une session de concentration est en cours, pomodoro ou bloc. */
-    fun active(store: Store): Boolean = store.focusUntil > System.currentTimeMillis()
+    /** Une concentration est en cours. Fait avancer une série dont la pause est finie. */
+    fun active(store: Store): Boolean {
+        advance(store, System.currentTimeMillis())
+        return store.focusUntil > System.currentTimeMillis()
+    }
 
-    /** La session en cours est un pomodoro (une pause suivra), pas un bloc d'une traite. */
-    fun isPomodoro(store: Store): Boolean = store.pomoEnd != 0L && store.pomoEnd == store.focusUntil
+    /** Série en cours : si la pause est finie à l'instant [now], passe à la concentration suivante (plusieurs d'un coup si besoin). */
+    fun advance(store: Store, now: Long) {
+        if (!store.pomoLoop || store.pomoEnd == 0L) return
+        val focusMs = store.pomoFocusMin * 60_000L
+        val breakMs = store.pomoBreakMin * 60_000L
+        var start = store.focusStart
+        var end = store.focusUntil
+        if (now < end + breakMs) return
+        while (now >= end + breakMs) { start = end + breakMs; end = start + focusMs }
+        store.focusStart = start; store.focusUntil = end; store.pomoEnd = end
+    }
 
-    /** Lance un pomodoro ([minutes] null : la durée réglée) ou un bloc de [minutes] sans pause. */
-    fun start(ctx: Context, store: Store, minutes: Int? = null) {
+    /** Lance un pomodoro (seul, ou le premier d'une série selon le réglage). */
+    fun start(ctx: Context, store: Store) {
         val now = System.currentTimeMillis()
         store.focusStart = now
-        store.focusUntil = now + (minutes ?: store.pomoFocusMin) * 60_000L
-        store.pomoEnd = if (minutes == null) store.focusUntil else 0
+        store.focusUntil = now + store.pomoFocusMin * 60_000L
+        store.pomoLoop = store.pomoChain
+        store.pomoEnd = if (store.pomoChain) store.focusUntil else 0
         PomoAlert.schedule(ctx, store)
         sync(ctx)
     }
 
-    /** Arrête la session en cours, pomodoro ou non, et rend les notifications. */
+    /** Arrête le pomodoro ou la série, et rend les notifications. */
     fun stop(ctx: Context, store: Store) {
         store.focusUntil = 0
         store.pomoEnd = 0
+        store.pomoLoop = false
         store.focusStart = 0
         PomoAlert.cancel(ctx)
         sync(ctx)
@@ -44,9 +59,8 @@ object Pomodoro {
     /** null = autorisé. Sinon la phrase affichée sur l'écran de blocage. */
     fun blockReason(ctx: Context, store: Store, pkg: String): String? {
         if (!active(store) || pkg in allowed(ctx, store)) return null
-        val what = if (isPomodoro(store)) "Pomodoro" else "Concentration"
-        return ctx.tv("$what en cours jusqu'à ${Rules.clock(store.focusUntil)}. Ça peut attendre.",
-            "$what en cours jusqu'à ${Rules.clock(store.focusUntil)}. Cela peut attendre.")
+        return ctx.tv("Pomodoro en cours jusqu'à ${Rules.clock(store.focusUntil)}. Ça peut attendre.",
+            "Pomodoro en cours jusqu'à ${Rules.clock(store.focusUntil)}. Cela peut attendre.")
     }
 
     // --- Ne pas déranger ---
