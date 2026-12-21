@@ -134,7 +134,8 @@ class SettingsActivity : Activity() {
     }
 
     private fun blocage(col: LinearLayout) {
-        col.label("Ouvrir quand même", 10)
+        pause(col)
+        col.label("Ouvrir quand même")
         col.text(
             tv("Combien de temps une appli reste ouverte après le compte à rebours, et combien de fois par jour tu peux le faire.",
                 "Combien de temps une application reste ouverte après le compte à rebours, et combien de fois par jour vous pouvez le faire."),
@@ -172,6 +173,63 @@ class SettingsActivity : Activity() {
                 }
             }
         }
+    }
+
+    /** Mettre Snotch en pause (vacances, etc.) : plus aucun blocage, le groupe ne voit plus mon temps. */
+    private fun pause(col: LinearLayout) {
+        col.label("Pause", 10)
+        if (store.paused) {
+            val until = store.pauseUntil
+            col.text(
+                if (until == Store.PAUSE_MANUAL) tv("Snotch est en pause jusqu'à ce que tu le relances. Rien n'est bloqué.",
+                    "Snotch est en pause jusqu'à ce que vous le relanciez. Rien n'est bloqué.")
+                else "Snotch est en pause jusqu'au ${pauseDay(until - 1)} inclus. Rien n'est bloqué.",
+                15f, Ui.ACCENT, Ui.BODY_BOLD, 6)
+            col.wideButton("Reprendre maintenant", primary = true, top = 10) { store.pauseUntil = 0; render() }
+        } else {
+            col.text(tv("Pour les vacances ou une période sans règles : rien n'est bloqué, ton temps n'est plus envoyé aux groupes et ta série est gelée, ni cassée ni prolongée.",
+                "Pour les vacances ou une période sans règles : rien n'est bloqué, votre temps n'est plus envoyé aux groupes et votre série est gelée, ni cassée ni prolongée."),
+                14f, Ui.MUTED, top = 6)
+        }
+        col.text(if (store.paused) "Changer la durée" else "Mettre en pause", 14f, Ui.INK, Ui.BODY_BOLD, 12)
+        col.buttonRow("1 jour" to { pauseDays(1) }, "3 jours" to { pauseDays(3) },
+            "1 semaine" to { pauseDays(7) }, "2 semaines" to { pauseDays(14) }, top = 8)
+        col.buttonRow("Jusqu'au…" to { pickPauseDate() },
+            "Jusqu'à la reprise" to { setPause(Store.PAUSE_MANUAL) }, top = 8)
+    }
+
+    private fun pauseDay(ts: Long) =
+        java.text.SimpleDateFormat("EEEE d MMMM", java.util.Locale.FRANCE).format(java.util.Date(ts))
+
+    /** Pause pour [n] jours entiers, aujourd'hui compris : elle finit au début de la journée Snotch suivante. */
+    private fun pauseDays(n: Int) = setPause(startPlus(n))
+
+    private fun startPlus(days: Int): Long = java.util.Calendar.getInstance().apply {
+        timeInMillis = Store.startOfDay(); add(java.util.Calendar.DAY_OF_YEAR, days)
+    }.timeInMillis
+
+    /** Pause jusqu'au [last] inclus. */
+    private fun pauseThrough(last: java.util.Calendar) {
+        val first = java.util.Calendar.getInstance().apply { timeInMillis = Store.startOfDay(); set(java.util.Calendar.HOUR_OF_DAY, 12) }
+        val days = Math.round((last.timeInMillis - first.timeInMillis) / 86_400_000.0).toInt() + 1
+        setPause(startPlus(days.coerceAtLeast(1)))
+    }
+
+    private fun pickPauseDate() {
+        val now = java.util.Calendar.getInstance()
+        val dlg = android.app.DatePickerDialog(this, { _, y, m, d ->
+            val c = java.util.Calendar.getInstance().apply { set(y, m, d, 12, 0, 0) }
+            pauseThrough(c)
+        }, now.get(java.util.Calendar.YEAR), now.get(java.util.Calendar.MONTH), now.get(java.util.Calendar.DAY_OF_MONTH))
+        dlg.datePicker.minDate = System.currentTimeMillis() - 1000
+        dlg.setTitle("Dernier jour de pause")
+        dlg.show()
+    }
+
+    private fun setPause(until: Long) {
+        store.pauseUntil = until
+        History.notePaused(this)
+        render()
     }
 
     private fun groupe(col: LinearLayout) {

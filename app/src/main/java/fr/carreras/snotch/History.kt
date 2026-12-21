@@ -9,7 +9,7 @@ import kotlin.concurrent.thread
  * les règles perso ont été tenues (aucune forcée avec « Ouvrir quand même »). Android ne garde les relevés d'usage que quelques jours,
  * donc on range chaque jour terminé pour pouvoir comparer les semaines et compter une série.
  *
- * Un jour : {"t": ms d'écran, "c": craquages, "p": craquages sur une règle perso, "f": 1 si terminé, "h": 1 tenu / 0 non}.
+ * Un jour : {"t": ms d'écran, "c": craquages, "p": craquages sur une règle perso, "z": 1 si pause ce jour-là, "f": 1 si terminé, "h": 1 tenu / 0 non}.
  */
 object History {
 
@@ -38,6 +38,7 @@ object History {
         if (!force && now - lastUpdate < EVERY) return
         lastUpdate = now
         val store = Store(ctx)
+        if (store.paused) notePaused(ctx)
         val h = JSONObject(store.history)
         val b = Stats.bounds(Stats.State(week = true))
         val skip = Stats.skipSet(ctx)
@@ -52,7 +53,9 @@ object History {
             d.put("t", usage.entries.sumOf { (p, ms) -> if (p in skip) 0L else ms })
             if (past) {
                 d.put("f", 1)
-                if (rules.isNotEmpty() && b[i] >= store.historySince) d.put("h", if (d.optInt("p") == 0) 1 else 0)
+                // un jour passé en partie en pause ne compte ni pour ni contre la série
+                if (d.optInt("z") == 1) d.remove("h")
+                else if (rules.isNotEmpty() && b[i] >= store.historySince) d.put("h", if (d.optInt("p") == 0) 1 else 0)
             }
             h.put(key, d)
         }
@@ -67,6 +70,19 @@ object History {
         if (System.currentTimeMillis() - lastUpdate < EVERY) return
         val app = ctx.applicationContext
         thread { runCatching { update(app) } }
+    }
+
+    /** Marque aujourd'hui comme jour de pause : il ne casse pas la série et ne la fait pas avancer. */
+    @Synchronized
+    fun notePaused(ctx: Context) {
+        val store = Store(ctx)
+        val h = JSONObject(store.history)
+        val key = Store.dayKey(Store.startOfDay())
+        val d = h.optJSONObject(key) ?: JSONObject()
+        if (d.optInt("z") == 1) return
+        d.put("z", 1)
+        h.put(key, d)
+        store.history = h.toString()
     }
 
     /** Un craquage de plus aujourd'hui. [personal] : il force une règle perso, et pas seulement un groupe. */
@@ -98,13 +114,16 @@ object History {
         val store = Store(ctx)
         if (blocking(store).isEmpty() || !Usage.available(ctx)) return null
         update(ctx)
-        if ((day(ctx, 0)?.optInt("p") ?: 0) > 0) return 0
+        val paused = store.paused
+        if (!paused && (day(ctx, 0)?.optInt("p") ?: 0) > 0) return 0
         val h = JSONObject(store.history)
         val c = java.util.Calendar.getInstance().apply { timeInMillis = Store.startOfDay() }
-        var n = 1
+        var n = if (paused) 0 else 1
         repeat(KEEP_DAYS) {
             c.add(java.util.Calendar.DAY_OF_YEAR, -1)
-            if (!held(h.optJSONObject(Store.dayKey(c.timeInMillis)))) return n
+            val d = h.optJSONObject(Store.dayKey(c.timeInMillis))
+            if (d?.optInt("z") == 1) return@repeat // jour de pause : la série ne bouge pas
+            if (!held(d)) return n
             n++
         }
         return n
