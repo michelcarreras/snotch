@@ -65,6 +65,7 @@ object Rules {
 
     /** Mon temps du jour sur les applis qui comptent dans ce groupe, envoyé au serveur. */
     fun groupMineMs(ctx: Context, store: Store, g: GroupRef, fresh: Boolean = false): Long {
+        if (store.paused) return 0L // en pause, le groupe ne voit pas mon temps
         val covers = groupCovers(ctx, store, g)
         return Usage.today(ctx, fresh).entries.sumOf { (pkg, ms) -> if (covers(pkg)) ms else 0L }
     }
@@ -107,6 +108,7 @@ object Rules {
     fun blockReason(ctx: Context, store: Store, pkg: String): String? {
         Pomodoro.blockReason(ctx, store, pkg)?.let { return it }
         if (pkg in Apps.settings(ctx)) return null
+        if (store.paused) return null
         val mine = store.rules.filter { it.hasApps && ruleCovers(ctx, it)(pkg) }
         val watched = mine.isNotEmpty()
         val groups = groupsCovering(ctx, store, pkg)

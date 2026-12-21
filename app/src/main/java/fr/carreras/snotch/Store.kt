@@ -180,6 +180,14 @@ class Store(context: Context) {
         get() = p.getLong("focus_until", 0)
         set(v) = p.edit().putLong("focus_until", v).apply()
 
+    // --- pause (vacances, etc.) ---
+    /** Fin de la pause en ms ; 0 = pas de pause ; [PAUSE_MANUAL] = jusqu'à ce que je la relance. */
+    var pauseUntil: Long
+        get() = p.getLong("pause_until", 0)
+        set(v) = p.edit().putLong("pause_until", v).apply()
+
+    val paused: Boolean get() = pauseUntil > System.currentTimeMillis()
+
     // --- passe-droits temporaires ("ouvrir quand même") ---
     fun passUntil(pkg: String): Long = p.getLong("pass_$pkg", 0)
     fun setPass(pkg: String, until: Long) = p.edit().putLong("pass_$pkg", until).apply()
@@ -247,6 +255,8 @@ class Store(context: Context) {
     val inGroup: Boolean get() = groups.isNotEmpty()
 
     companion object {
+        const val PAUSE_MANUAL = Long.MAX_VALUE
+
         const val SERVER_URL = "https://tarkalys.com/snotch/api.php"
         private val LOCK = Any()
 

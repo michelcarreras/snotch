@@ -31,6 +31,7 @@ object History {
         if (!force && now - lastUpdate < EVERY) return
         lastUpdate = now
         val store = Store(ctx)
+        if (store.paused) notePaused(ctx)
         val h = JSONObject(store.history)
         val b = Stats.bounds(Stats.State(week = true))
         val skip = Stats.skipSet(ctx)
@@ -45,7 +46,9 @@ object History {
             d.put("t", usage.entries.sumOf { (p, ms) -> if (p in skip) 0L else ms })
             if (past) {
                 d.put("f", 1)
-                if (rules.isNotEmpty() && b[i] >= store.historySince) d.put("h", if (rules.none { over(ctx, it, usage) }) 1 else 0)
+                // un jour passé en partie en pause ne compte ni pour ni contre la série
+                if (d.optInt("p") == 1) d.remove("h")
+                else if (rules.isNotEmpty() && b[i] >= store.historySince) d.put("h", if (rules.none { over(ctx, it, usage) }) 1 else 0)
             }
             h.put(key, d)
         }
@@ -60,6 +63,19 @@ object History {
         if (System.currentTimeMillis() - lastUpdate < EVERY) return
         val app = ctx.applicationContext
         thread { runCatching { update(app) } }
+    }
+
+    /** Marque aujourd'hui comme jour de pause : il ne casse pas la série et ne la fait pas avancer. */
+    @Synchronized
+    fun notePaused(ctx: Context) {
+        val store = Store(ctx)
+        val h = JSONObject(store.history)
+        val key = Store.dayKey(Store.startOfDay())
+        val d = h.optJSONObject(key) ?: JSONObject()
+        if (d.optInt("p") == 1) return
+        d.put("p", 1)
+        h.put(key, d)
+        store.history = h.toString()
     }
 
     /** Un craquage de plus aujourd'hui. */
@@ -91,14 +107,16 @@ object History {
         val rules = limited(store)
         if (rules.isEmpty() || !Usage.available(ctx)) return null
         update(ctx)
-        val usage = Usage.today(ctx)
-        if (rules.any { over(ctx, it, usage) }) return 0
+        val paused = store.paused
+        if (!paused && rules.any { over(ctx, it, Usage.today(ctx)) }) return 0
         val h = JSONObject(store.history)
         val c = java.util.Calendar.getInstance().apply { timeInMillis = Store.startOfDay() }
-        var n = 1
+        var n = if (paused) 0 else 1
         repeat(KEEP_DAYS) {
             c.add(java.util.Calendar.DAY_OF_YEAR, -1)
-            if (h.optJSONObject(Store.dayKey(c.timeInMillis))?.optInt("h", -1) != 1) return n
+            val d = h.optJSONObject(Store.dayKey(c.timeInMillis))
+            if (d?.optInt("p") == 1) return@repeat // jour de pause : la série ne bouge pas
+            if (d?.optInt("h", -1) != 1) return n
             n++
         }
         return n
