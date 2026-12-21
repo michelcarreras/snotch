@@ -96,8 +96,8 @@ class GroupActivity : Activity() {
         }
 
         col.label(if (groups.isEmpty()) "Rejoindre un groupe" else "Rejoindre un autre groupe")
-        col.text(tv("Demande un code d'invitation à un membre du groupe. Il reste valable 48 h.",
-            "Demandez un code d'invitation à un membre du groupe. Il reste valable 48 h."), 14f, Ui.MUTED, top = 6)
+        col.text(tv("Demande un code d'invitation à un membre du groupe. Il reste valable 12 h.",
+            "Demandez un code d'invitation à un membre du groupe. Il reste valable 12 h."), 14f, Ui.MUTED, top = 6)
         val code = col.field("Code d'invitation (6 caractères)")
         col.wideButton("Rejoindre") {
             if (!saveIdentity(name.text.toString())) return@wideButton
@@ -425,8 +425,8 @@ class GroupActivity : Activity() {
                 top = 10
             )
         } else {
-            col.text(tv("Pour faire entrer quelqu'un, crée un code. Il reste valable 48 h.",
-                "Pour faire entrer quelqu'un, créez un code. Il reste valable 48 h."), 14f, Ui.MUTED, top = 6)
+            col.text(tv("Pour faire entrer quelqu'un, crée un code. Il reste valable 12 h.",
+                "Pour faire entrer quelqu'un, créez un code. Il reste valable 12 h."), 14f, Ui.MUTED, top = 6)
             col.wideButton("Créer un code d'invitation", top = 10) { newInvite(ref) }
         }
     }
