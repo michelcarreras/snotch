@@ -1,6 +1,6 @@
 # Politique de confidentialité de Snotch
 
-Dernière mise à jour : 13 décembre 2026 (version 1.2.1). Éditeur : byMdS.
+Dernière mise à jour : 21 décembre 2026 (version 1.5). Éditeur : byMdS.
 
 ## Ce qui reste sur le téléphone
 
@@ -13,7 +13,7 @@ L'appli ne contient ni publicité, ni outil de mesure d'audience, ni bibliothèq
 Le mode groupe est facultatif. Si tu rejoins ou crées un groupe, l'appli envoie au serveur de Snotch :
 
 - le prénom ou pseudo que tu as choisi ;
-- le nom du groupe et ses règles (temps commun, plage horaire), si tu crées le groupe ou modifies ses règles ;
+- le nom du groupe et ses règles (temps commun ou limite par personne, plage horaire), si tu crées le groupe ou modifies ses règles ;
 - le nom des applis que tu fais compter dans chaque groupe (tes applis surveillées ou celles que tu as choisies pour ce groupe), pour que les autres membres sachent ce que tu limites ; si tu choisis « tout le téléphone », aucun nom n'est envoyé ;
 - chaque jour, le temps total passé sur ces applis et le nombre de fois où tu as forcé un blocage ;
 - le fait que tu as forcé un blocage, sans le nom de l'appli.

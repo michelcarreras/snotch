@@ -70,6 +70,13 @@ try {
     $db->exec("ALTER TABLE sn_members ADD COLUMN apps VARCHAR(2000) NOT NULL DEFAULT ''");
 }
 
+// 1.8 : la limite du groupe est soit un temps commun (0), soit la même limite pour chaque membre (1).
+try {
+    $db->query('SELECT per_member FROM sn_groups LIMIT 1');
+} catch (Exception $e) {
+    $db->exec('ALTER TABLE sn_groups ADD COLUMN per_member INT NOT NULL DEFAULT 0');
+}
+
 // 1.7 : icônes des applis choisies, envoyées par le téléphone de chaque membre (petits PNG), pour que
 // les autres les voient même s'ils n'ont pas l'appli. Rangées par groupe et par nom d'appli.
 $db->exec('CREATE TABLE IF NOT EXISTS sn_icons (

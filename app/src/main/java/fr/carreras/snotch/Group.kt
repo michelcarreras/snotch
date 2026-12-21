@@ -113,7 +113,7 @@ object Group {
         st.put("day", Store.today())
         store.editGroup(token) { g ->
             g.status = st.toString()
-            g.lastEvent = notifyNewEvents(ctx, store, st, g.lastEvent, if (named) g.name else null)
+            g.lastEvent = notifyNewEvents(ctx, store, token, st, g.lastEvent, if (named) g.name else null)
         }
     }
 
@@ -136,7 +136,7 @@ object Group {
     }
 
     /** Notifie les événements plus récents que [seen]. Renvoie le plus récent. */
-    private fun notifyNewEvents(ctx: Context, store: Store, st: JSONObject, seen: Long, groupName: String?): Long {
+    private fun notifyNewEvents(ctx: Context, store: Store, token: String, st: JSONObject, seen: Long, groupName: String?): Long {
         val events = st.optJSONArray("events") ?: return seen
         val me = st.optString("me")
         var newest = seen
@@ -149,12 +149,12 @@ object Group {
             // au premier passage on ne ressort pas tout l'historique
             if (first || ev.optString("member") == me) continue
             val text = ev.optString("name") + " " + ev.optString("text")
-            if (store.groupNotifs) notify(ctx, at.toInt(), if (groupName != null) "$groupName : $text" else text)
+            if (store.groupNotifs) notify(ctx, token, at.toInt(), if (groupName != null) "$groupName : $text" else text)
         }
         return newest
     }
 
-    private fun notify(ctx: Context, id: Int, text: String) {
+    private fun notify(ctx: Context, token: String, id: Int, text: String) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
@@ -170,9 +170,9 @@ object Group {
             .setAutoCancel(true)
             .setContentIntent(
                 android.app.PendingIntent.getActivity(
-                    ctx, 0,
-                    android.content.Intent(ctx, GroupActivity::class.java),
-                    android.app.PendingIntent.FLAG_IMMUTABLE
+                    ctx, token.hashCode(),
+                    android.content.Intent(ctx, GroupActivity::class.java).putExtra(GroupActivity.EXTRA_TOKEN, token),
+                    android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT
                 )
             )
             .build()

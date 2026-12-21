@@ -55,7 +55,7 @@ object Apps {
 
     /**
      * Ce qui reste toujours ouvert quand on ferme « tout le téléphone » : accueil, système, Snotch,
-     * claviers, Réglages, et le téléphone et les SMS si [calls].
+     * claviers, Réglages, horloge (pour le réveil), et le téléphone et les SMS si [calls].
      */
     fun essentials(ctx: Context, calls: Boolean): Set<String> {
         // Revu toutes les minutes au plus : l'écran de blocage le consulte à chaque changement d'appli.
@@ -70,18 +70,28 @@ object Apps {
         val s = mutableSetOf("android", "com.android.systemui", ctx.packageName)
         s += launchers(ctx)
         s += settings(ctx)
+        s += clocks(ctx)
         runCatching {
             (ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
                 .enabledInputMethodList.forEach { s += it.packageName }
         }
         if (calls) {
-            s += listOf("com.android.phone", "com.android.server.telecom", "com.android.emergency")
+            s += listOf("com.android.phone", "com.android.server.telecom", "com.android.emergency",
+                // Écran d'appel, séparé de l'appli Téléphone sur certains appareils (Samsung).
+                "com.android.incallui", "com.samsung.android.incallui")
             runCatching { (ctx.getSystemService(Context.TELECOM_SERVICE) as TelecomManager).defaultDialerPackage }
                 .getOrNull()?.let { s += it }
             runCatching { Telephony.Sms.getDefaultSmsPackage(ctx) }.getOrNull()?.let { s += it }
         }
         return s
     }
+
+    /** L'horloge : un réveil ou un minuteur qui sonne ne doit jamais se retrouver derrière l'écran de blocage. */
+    private fun clocks(ctx: Context): Set<String> =
+        setOf("com.google.android.deskclock", "com.android.deskclock", "com.sec.android.app.clockpackage",
+            "com.coloros.alarmclock", "com.oneplus.deskclock") +
+            ctx.packageManager.queryIntentActivities(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS), 0)
+                .map { it.activityInfo.packageName }
 
     /** Suggestions par défaut : les réseaux qui mangent le plus de temps, s'ils sont installés. */
     val SUGGESTED = listOf(

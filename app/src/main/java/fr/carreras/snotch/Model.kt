@@ -142,6 +142,8 @@ class GroupRef(
     val name: String get() = g?.optString("name")?.ifEmpty { null } ?: "Groupe"
     val code: String get() = g?.optString("code") ?: ""
     val limitMin: Int get() = g?.optInt("limit_min", -1) ?: -1
+    /** La limite vaut pour chaque membre, au lieu d'un temps commun à tout le groupe. */
+    val perMember: Boolean get() = (g?.optInt("per_member") ?: 0) != 0
     val schedule: Schedule get() = Schedule(
         (g?.optInt("sched_on") ?: 0) != 0,
         g?.optInt("sched_start", 22 * 60) ?: (22 * 60),

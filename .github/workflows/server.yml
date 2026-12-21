@@ -1,0 +1,54 @@
+name: Serveur
+
+# Envoie les fichiers PHP du mode groupe chez l'hébergeur dès qu'ils changent sur main.
+# Sans les secrets SFTP_*, rien n'est envoyé. config.php et data/ ne sont jamais touchés.
+on:
+  push:
+    branches: [main]
+    paths: ['server/*.php', '.github/workflows/server.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: serveur
+
+jobs:
+  envoyer:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      SFTP_HOST: ${{ secrets.SFTP_HOST }}
+      SFTP_USER: ${{ secrets.SFTP_USER }}
+      SSHPASS: ${{ secrets.SFTP_PASSWORD }}
+      SFTP_DIR: ${{ vars.SFTP_DIR || 'www/snotch' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Vérifier la syntaxe PHP
+        run: for f in server/*.php; do php -l "$f"; done
+
+      - name: Envoyer par SFTP
+        id: envoi
+        run: |
+          if [ -z "$SFTP_HOST" ] || [ -z "$SFTP_USER" ] || [ -z "$SSHPASS" ]; then
+            echo "::warning::Secrets SFTP_HOST, SFTP_USER ou SFTP_PASSWORD absents : rien n'est envoyé."
+            exit 0
+          fi
+          command -v sshpass >/dev/null || { sudo apt-get update -q && sudo apt-get install -yq sshpass; }
+          # api.php en dernier : la base doit déjà être à jour quand la nouvelle version répond.
+          # Le dossier doit exister et contenir api.php : une erreur de chemin arrête tout avant l'envoi.
+          {
+            echo "cd \"$SFTP_DIR\""
+            echo "ls api.php"
+            for f in db.php stats.php api.php; do echo "put server/$f $f"; done
+          } > "$RUNNER_TEMP/lot"
+          sshpass -e sftp -P 22 -o StrictHostKeyChecking=accept-new -o PubkeyAuthentication=no \
+            -o ConnectTimeout=20 -oBatchMode=no -b "$RUNNER_TEMP/lot" "$SFTP_USER@$SFTP_HOST"
+          echo "fait=oui" >> "$GITHUB_OUTPUT"
+
+      - name: Vérifier que le serveur répond
+        if: steps.envoi.outputs.fait == 'oui'
+        run: |
+          curl -fsS --retry 3 --max-time 30 https://tarkalys.com/snotch/api.php | tee reponse.json
+          grep -q '"ok":true' reponse.json

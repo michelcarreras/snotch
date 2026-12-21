@@ -37,9 +37,9 @@ object Pomodoro {
         sync(ctx)
     }
 
-    /** Applis qu'une session laisse ouvertes : accueil, système, claviers, Réglages, et téléphone/SMS si réglé ainsi. */
+    /** Applis qu'une session laisse ouvertes : accueil, système, claviers, Réglages, horloge, et téléphone/SMS si réglé ainsi. */
     private fun allowed(ctx: Context, store: Store): Set<String> =
-        Apps.essentials(ctx, calls = store.pomoCalls) + store.pomoAllowed
+        Apps.essentials(ctx, calls = store.pomoCalls) + store.alwaysAllowed
 
     /** null = autorisé. Sinon la phrase affichée sur l'écran de blocage. */
     fun blockReason(ctx: Context, store: Store, pkg: String): String? {
