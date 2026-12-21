@@ -49,7 +49,7 @@ La variante Play Store ne contient pas ce code : ni téléchargement d'APK, ni p
 
 ## Publier une nouvelle version
 
-1. Dans `app/build.gradle.kts`, changer `versionName`. Le `versionCode` n'est plus à toucher : la CI le calcule (100 + numéro d'exécution).
+1. Dans `app/build.gradle.kts`, changer la base `base` (majeur.mineur) quand on ouvre une nouvelle série. Le `versionCode` (100 + numéro d'exécution) et le numéro affiché (`base`.numéro d'exécution, par exemple 1.5.190) sont calculés par la CI.
 2. Ajouter les notes de version dans `fastlane/metadata/android/fr-FR/changelogs/<versionCode>.txt` (et `en-US`), avec le numéro affiché dans le build.
 3. Pousser sur `main` : la release GitHub est mise à jour et les téléphones en variante GitHub se mettent à jour.
 4. Dans l'onglet *Actions* du dépôt, ouvrir le dernier build de `main` et télécharger `snotch-play-aab`. Dans la Play Console, créer une nouvelle version sur la piste voulue et y déposer le fichier `.aab`.

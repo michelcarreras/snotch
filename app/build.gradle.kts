@@ -13,7 +13,12 @@ android {
         // Le Play Store refuse un versionCode déjà envoyé. La CI le fournit (VERSION_CODE =
         // 100 + numéro d'exécution, donc toujours croissant) ; en local on garde 13.
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 13
-        versionName = "1.4.0"
+        // Numéro affiché = base à la main (majeur.mineur) + numéro d'exécution CI : il monte
+        // tout seul à chaque build (1.5.190, 1.5.191...). Pour une nouvelle série, changer
+        // seulement la base ; en local, "1.5.dev".
+        val base = "1.5"
+        val run = System.getenv("VERSION_CODE")?.toIntOrNull()?.minus(100)
+        versionName = if (run != null) "$base.$run" else "$base.dev"
     }
 
     signingConfigs {
