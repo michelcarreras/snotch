@@ -344,6 +344,14 @@ class MainActivity : Activity() {
             }
             if (g.schedule.on) lines += "plage bloquée ${g.schedule.describe()}"
             box.text(lines.joinToString(" · "), 14f, Ui.MUTED, top = 2)
+            // Chaque membre avec son temps, sa barre et les icônes de ses applis.
+            g.st?.let { st ->
+                MemberBars.add(box, st, g.limitMin, maxIcons = 5, missing = { l ->
+                    GroupIcons.fetch(this, store, g.token, l) { got ->
+                        if (got && !isFinishing && !isDestroyed && tab == TAB_GROUP) render()
+                    }
+                })
+            }
             col.addCard(box)
         }
         col.wideButton(if (groups.isEmpty()) "Créer ou rejoindre un groupe" else "Créer ou rejoindre un autre groupe",
