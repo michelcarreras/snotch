@@ -211,7 +211,7 @@ class MainActivity : Activity() {
         }
 
         if (onBreak) {
-            col.wideButton("Arrêter la pause", top = 16) { Pomodoro.stop(this, store); render() }
+            col.wideButton("Arrêter le pomodoro", top = 16) { Pomodoro.stop(this, store); render() }
         }
         col.wideButton("Lancer un pomodoro de $pomo min", primary = true, top = 16) { askThenStart() }
         stepperRow(col, "Concentration", "$pomo min") { store.pomoFocusMin += it * 5; render() }
