@@ -276,6 +276,9 @@ class MainActivity : Activity() {
         val focus = Rules.focusActive(store)
         val status = when {
             none -> tv("Crée une règle pour choisir les applis à surveiller.", "Créez une règle pour choisir les applications à surveiller.")
+            store.paused -> if (store.pauseUntil == Store.PAUSE_MANUAL) "Snotch est en pause : rien n'est bloqué. Tu la relances dans Paramètres > Blocage."
+                .let { tv(it, "Snotch est en pause : rien n'est bloqué. Vous la relancez dans Paramètres > Blocage.") }
+                else "Snotch est en pause jusqu'au ${java.text.SimpleDateFormat("d MMMM", java.util.Locale.FRANCE).format(java.util.Date(store.pauseUntil - 1))} inclus : rien n'est bloqué."
             focus -> "Concentration en cours jusqu'à ${Rules.clock(store.focusUntil)} : tout est fermé sauf les applis autorisées."
             else -> null
         }
