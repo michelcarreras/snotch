@@ -93,7 +93,7 @@ class SettingsActivity : Activity() {
 
     private fun concentration(col: LinearLayout) {
         toggle(col, "Mode strict", store.strictFocus,
-            "Une fois lancée, une concentration (pomodoro ou d'une traite) ne peut plus être arrêtée avant la fin."
+            "Une fois lancé, un pomodoro ne peut plus être arrêté avant la fin."
         ) { store.strictFocus = it }
         col.text("Les durées, le téléphone et les applis toujours autorisées se règlent dans l'onglet Concentration.", 14f, Ui.MUTED, top = 10)
 

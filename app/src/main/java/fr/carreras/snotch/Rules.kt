@@ -120,7 +120,7 @@ object Rules {
         }
     }
 
-    fun focusActive(store: Store) = store.focusUntil > System.currentTimeMillis()
+    fun focusActive(store: Store) = Pomodoro.active(store)
 
     /** null = autorisé. Sinon, la phrase affichée sur l'écran de blocage. */
     fun blockReason(ctx: Context, store: Store, pkg: String): String? {

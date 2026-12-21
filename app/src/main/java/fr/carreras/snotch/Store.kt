@@ -55,6 +55,14 @@ class Store(context: Context) {
     var pomoEnd: Long
         get() = p.getLong("pomo_end", 0)
         set(v) = p.edit().putLong("pomo_end", v).apply()
+    /** Réglage : enchaîner concentration et pauses jusqu'à l'arrêt (sinon un seul pomodoro, sans pause). */
+    var pomoChain: Boolean
+        get() = p.getBoolean("pomo_chain", false)
+        set(v) = p.edit().putBoolean("pomo_chain", v).apply()
+    /** La session en cours enchaîne les pomodoros (réglage pris au lancement). */
+    var pomoLoop: Boolean
+        get() = p.getBoolean("pomo_loop", false)
+        set(v) = p.edit().putBoolean("pomo_loop", v).apply()
     /** Début de la session de concentration en cours (sert à remplir le sablier). */
     var focusStart: Long
         get() = p.getLong("focus_start", 0)
