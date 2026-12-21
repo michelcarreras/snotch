@@ -84,7 +84,7 @@ object WeeklyReport {
         if (top != null && top.value >= 60_000L) lines += "Appli la plus utilisée : ${Apps.label(ctx, top.key)} (${Store.duration(top.value)})."
         lines += craquages(craved).replaceFirstChar { it.uppercase() } + "."
         History.streak(ctx)?.takeIf { it > 0 }?.let {
-            lines += if (it == 1) "Série : 1 jour sans dépasser." else "Série : $it jours sans dépasser."
+            lines += if (it == 1) "Série : 1 jour sans forcer de règle." else "Série : $it jours sans forcer de règle."
         }
 
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

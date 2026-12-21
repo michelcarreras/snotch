@@ -63,11 +63,15 @@ function addMember(PDO $db, string $code, string $name): array {
     return $m;
 }
 
-/** Règles envoyées par l'appli : limite commune et plage horaire (minutes depuis minuit, bits lundi..dimanche). */
+/**
+ * Règles envoyées par l'appli : limite et plage horaire (minutes depuis minuit, bits lundi..dimanche).
+ * per_member : 1 = la limite vaut pour chacun, 0 = temps commun. null si l'appli ne l'envoie pas (version ancienne).
+ */
 function rules(array $in): array {
     $minutes = function ($v, int $def): int { return is_numeric($v) ? max(0, min(24 * 60 - 1, (int)$v)) : $def; };
     return [
         'limit_min' => max(0, min(24 * 60, (int)($in['limit_min'] ?? 120))),
+        'per_member' => isset($in['per_member']) ? (empty($in['per_member']) ? 0 : 1) : null,
         'sched_on' => empty($in['sched_on']) ? 0 : 1,
         'sched_start' => $minutes($in['sched_start'] ?? null, 22 * 60),
         'sched_end' => $minutes($in['sched_end'] ?? null, 7 * 60),
@@ -116,12 +120,12 @@ function event(PDO $db, array $m, string $text): void {
 }
 
 function status(PDO $db, array $m, string $day): array {
-    $g = $db->prepare('SELECT code, name, limit_min, sched_on, sched_start, sched_end, sched_days, invite, invite_until
+    $g = $db->prepare('SELECT code, name, limit_min, per_member, sched_on, sched_start, sched_end, sched_days, invite, invite_until
         FROM sn_groups WHERE code = ?');
     $g->execute([$m['group_code']]);
     $group = $g->fetch();
     if (!$group) fail('Groupe introuvable', 404);
-    foreach (['limit_min', 'sched_on', 'sched_start', 'sched_end', 'sched_days', 'invite_until'] as $k) $group[$k] = (int)$group[$k];
+    foreach (['limit_min', 'per_member', 'sched_on', 'sched_start', 'sched_end', 'sched_days', 'invite_until'] as $k) $group[$k] = (int)$group[$k];
     // Code d'invitation en cours, visible par tous les membres ; vide s'il a expiré.
     if ($group['invite_until'] <= time()) { $group['invite'] = ''; $group['invite_until'] = 0; }
 
@@ -153,10 +157,10 @@ switch ($action) {
         if ($name === '') fail('Prénom manquant');
         $code = rid(6);
         $r = rules($in);
-        $db->prepare('INSERT INTO sn_groups (code, name, limit_min, sched_on, sched_start, sched_end, sched_days, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        $db->prepare('INSERT INTO sn_groups (code, name, limit_min, per_member, sched_on, sched_start, sched_end, sched_days, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
            ->execute([$code, clean((string)($in['group_name'] ?? 'Mon groupe'), 60) ?: 'Mon groupe',
-               $r['limit_min'], $r['sched_on'], $r['sched_start'], $r['sched_end'], $r['sched_days'], time()]);
+               $r['limit_min'], $r['per_member'] ?? 0, $r['sched_on'], $r['sched_start'], $r['sched_end'], $r['sched_days'], time()]);
         $m = addMember($db, $code, $name);
         out(status($db, $m, $day) + ['token' => $m['token']]);
 
@@ -210,9 +214,15 @@ switch ($action) {
         // N'importe quel membre peut changer les règles ; le groupe en est prévenu.
         $m = member($db, $in);
         $r = rules($in);
-        $db->prepare('UPDATE sn_groups SET limit_min = ?, sched_on = ?, sched_start = ?, sched_end = ?, sched_days = ? WHERE code = ?')
-           ->execute([$r['limit_min'], $r['sched_on'], $r['sched_start'], $r['sched_end'], $r['sched_days'], $m['group_code']]);
-        $text = 'a changé les règles : ' . $r['limit_min'] . ' min par jour';
+        // Une ancienne version de l'appli n'envoie pas per_member : on garde le choix du groupe.
+        if ($r['per_member'] === null) {
+            $q = $db->prepare('SELECT per_member FROM sn_groups WHERE code = ?');
+            $q->execute([$m['group_code']]);
+            $r['per_member'] = (int)$q->fetchColumn();
+        }
+        $db->prepare('UPDATE sn_groups SET limit_min = ?, per_member = ?, sched_on = ?, sched_start = ?, sched_end = ?, sched_days = ? WHERE code = ?')
+           ->execute([$r['limit_min'], $r['per_member'], $r['sched_on'], $r['sched_start'], $r['sched_end'], $r['sched_days'], $m['group_code']]);
+        $text = 'a changé les règles : ' . $r['limit_min'] . ' min par jour' . ($r['per_member'] ? ' pour chacun' : ' en commun');
         if ($r['sched_on']) $text .= ', plage bloquée de ' . hhmm($r['sched_start']) . ' à ' . hhmm($r['sched_end']);
         event($db, $m, $text);
         out(status($db, $m, $day));

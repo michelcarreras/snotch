@@ -5,11 +5,11 @@ Appli Android qui bloque les applis qui te font perdre du temps, seul ou à plus
 ## Ce qu'elle fait
 
 - **Blocage** des applis que tu choisis (Instagram, TikTok, YouTube…). Quand une règle s'applique, un écran « Refusé. » passe devant l'appli.
-- **Règles** pour une appli seule ou pour plusieurs applis ensemble, chacune avec son temps autorisé par jour (cumulé sur ses applis, à 0 elles restent fermées) et sa plage bloquée (par exemple 22:00 → 07:00, jours au choix). Si plusieurs règles touchent la même appli, la plus stricte bloque.
+- **Règles** pour une appli seule ou pour plusieurs applis ensemble, qui bloquent toujours, après un temps par jour (cumulé sur les applis de la règle) ou à certaines heures (par exemple 22:00 → 07:00, jours au choix). Si plusieurs règles touchent la même appli, la plus stricte bloque.
 - **Pomodoro** avec sablier : durées au choix, notifications coupées (Ne pas déranger), toutes les autres applis fermées sauf le téléphone, les SMS et une liste à toi. On en sort en l’arrêtant après un avertissement. Sessions de 50 min, 1 h ou 2 h pour tes applis bloquées.
 - **Ouvrir quand même** : 15 secondes d'attente, puis 5 minutes d'accès. Le compteur de craquages du jour augmente, et le groupe est prévenu.
 - **Temps d'écran du jour**, total et par appli.
-- **Groupes** : on peut en rejoindre plusieurs. Chacun a ses règles (temps commun, plage bloquée facultative) visibles et modifiables par tous ses membres, la liste des membres avec leur temps du jour, et une notification quand quelqu'un craque (sans dire sur quelle appli). On entre avec un code d'invitation valable 48 h. Les règles des groupes s'ajoutent aux règles perso.
+- **Groupes** : on peut en rejoindre plusieurs. Chacun a ses règles (temps commun ou même limite pour chacun, plage bloquée facultative) visibles et modifiables par tous ses membres, la liste des membres avec leur temps du jour, et une notification quand quelqu'un craque (sans dire sur quelle appli). On entre avec un code d'invitation valable 12 h. Les règles des groupes s'ajoutent aux règles perso.
 
 ## Installer l'appli
 
@@ -70,12 +70,16 @@ Le groupe passe par un petit serveur PHP : `server/api.php` pour l'appli, `serve
 
 1. Copier le dossier `server/` sur l'hébergement, par exemple dans `www/snotch/`.
 2. C'est tout : sans configuration, il crée une base SQLite dans `server/data/`, protégée par le `.htaccess`. Pour utiliser MySQL à la place, copier `config.sample.php` en `config.php` et remplir les accès.
-3. L'adresse du serveur est une constante de l'appli (`Store.SERVER_URL`, actuellement `https://tarkalys.com/snotch/api.php`) : les utilisateurs ne la saisissent pas. Pour un serveur à toi, change-la et recompile. Après une mise à jour de l'appli, renvoyer aussi les fichiers PHP qui ont changé.
+3. L'adresse du serveur est une constante de l'appli (`Store.SERVER_URL`, actuellement `https://tarkalys.com/snotch/api.php`) : les utilisateurs ne la saisissent pas. Pour un serveur à toi, change-la et recompile. Les fichiers PHP modifiés sont envoyés automatiquement (voir plus bas).
 4. Statistiques : `stats.php` affiche des chiffres agrégés (nombre de groupes, taille, limites, plages, temps moyen, craquages), sans prénom ni code. Elle reste fermée tant que `config.php` ne contient pas de `stats_password`.
+
+### Envoi automatique
+
+Le workflow *Serveur* (`.github/workflows/server.yml`) envoie `db.php`, `stats.php` et `api.php` par SFTP à chaque fusion sur `main` qui les modifie, puis vérifie que le serveur répond. Il ne touche ni à `config.php` ni à `data/`. Il lui faut, dans *Settings → Secrets and variables → Actions* : les secrets `SFTP_HOST`, `SFTP_USER`, `SFTP_PASSWORD` et, si le dossier n'est pas `www/snotch`, la variable `SFTP_DIR`. Sans les secrets, rien n'est envoyé. Chez OVH, SFTP s'active dans l'espace client : *Hébergements web → FTP-SSH*.
 
 L'adresse doit être en **https** : Android refuse le http simple.
 
-Une personne crée le groupe et choisit le temps commun. Pour faire entrer quelqu'un, un membre crée un code d'invitation de 6 caractères, valable 48 h ; un nouveau code remplace l'ancien. C'est la seule façon de rejoindre un groupe. Les membres voient le temps total du jour de chacun et son nombre de craquages, jamais le nom ni le temps d'une appli. Tout membre peut ensuite changer les règles du groupe (action `rules`) ; le serveur ajoute lui-même les colonnes de la plage horaire à une base existante.
+Une personne crée le groupe et choisit la limite : un temps commun, ou la même pour chacun. Pour faire entrer quelqu'un, un membre crée un code d'invitation de 6 caractères, valable 12 h ; un nouveau code remplace l'ancien. C'est la seule façon de rejoindre un groupe. Les membres voient le temps total du jour de chacun et son nombre de craquages, et le nom des applis qu'il fait compter, jamais le temps passé sur l'une d'elles. Tout membre peut ensuite changer les règles du groupe (action `rules`) ; le serveur ajoute lui-même les colonnes de la plage horaire à une base existante.
 
 ## Compiler soi-même
 

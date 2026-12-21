@@ -185,6 +185,12 @@ object Ui {
         return tv
     }
 
+    /** Retour système : Android 16 n'appelle plus onBackPressed, il faut aussi s'inscrire ici. */
+    fun Activity.handleBack(f: () -> Unit) {
+        if (android.os.Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(
+            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { f() }
+    }
+
     fun LinearLayout.title(s: String) = text(s, 30f, INK, DISPLAY, 6)
 
     fun LinearLayout.label(s: String, top: Int = 28) =
