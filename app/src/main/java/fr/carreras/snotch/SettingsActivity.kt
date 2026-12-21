@@ -37,7 +37,7 @@ class SettingsActivity : Activity() {
     /** Glisser sur l'écran passe à l'onglet voisin. */
     private val swipe by lazy { HSwipe(this) { d ->
         val n = tab + d
-        if (n !in tabs.indices) false else { tab = n; render(); true }
+        if (n !in tabs.indices) HSwipe.NO else { tab = n; render(); HSwipe.PAGE }
     } }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean { swipe.feed(ev); return super.dispatchTouchEvent(ev) }

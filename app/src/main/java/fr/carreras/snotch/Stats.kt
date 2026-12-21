@@ -38,8 +38,8 @@ object Stats {
 
     /** Glisser sur l'écran change de jour : vers la droite on recule, vers la gauche on avance. */
     fun daySwipe(act: Activity, st: State, onChange: () -> Unit) = HSwipe(act) { d ->
-        if (st.week || st.dayOffset + d > 0 || st.dayOffset + d < -MAX_BACK) false
-        else { st.dayOffset += d; onChange(); true }
+        if (st.week || st.dayOffset + d > 0 || st.dayOffset + d < -MAX_BACK) HSwipe.NO
+        else { st.dayOffset += d; onChange(); HSwipe.PART }
     }
 
     fun skipSet(ctx: Context): Set<String> =
@@ -73,7 +73,7 @@ object Stats {
         nav.addView(arrow("‹", canBack, -1), LinearLayout.LayoutParams(ctx.dp(48), ctx.dp(44)))
         nav.addView(TextView(ctx).apply {
             text = periodLabel(st, b); textSize = 15f; setTextColor(Ui.INK); typeface = Ui.BODY_BOLD
-            gravity = Gravity.CENTER
+            gravity = Gravity.CENTER; tag = HSwipe.SLIDE
         }, LinearLayout.LayoutParams(0, -2, 1f))
         nav.addView(arrow("›", canFwd, 1), LinearLayout.LayoutParams(ctx.dp(48), ctx.dp(44)))
         col.addView(nav, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dp(6) })
@@ -84,7 +84,7 @@ object Stats {
         val avg = total / elapsed
         val stats = ctx.row()
         fun cell(label: String, value: String) = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
+            orientation = LinearLayout.VERTICAL; tag = HSwipe.SLIDE
             addView(TextView(ctx).apply { text = label.uppercase(); textSize = 11f; letterSpacing = 0.08f
                 setTextColor(Ui.MUTED); typeface = Ui.BODY_BOLD })
             addView(TextView(ctx).apply { text = value; textSize = 30f; setTextColor(Ui.INK); typeface = Ui.DISPLAY },
@@ -130,6 +130,21 @@ class ChartView(ctx: Context, private val vals: LongArray, private val labels: A
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val density = ctx.resources.displayMetrics.density
 
+    // Seules les barres glissent d'un jour à l'autre ; grille, repères et libellés restent en place.
+    private var shift = 0f
+    private var barAlpha = 1f
+
+    fun slideIn(dir: Int) {
+        val from = -dir * 72 * density
+        android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 220
+            interpolator = android.view.animation.DecelerateInterpolator()
+            addUpdateListener { val t = it.animatedValue as Float; shift = from * (1 - t); barAlpha = t; invalidate() }
+            start()
+        }
+        shift = from; barAlpha = 0f
+    }
+
     override fun onDraw(c: Canvas) {
         val d = density
         val left = 44 * d; val right = width - 6 * d
@@ -155,26 +170,34 @@ class ChartView(ctx: Context, private val vals: LongArray, private val labels: A
         val n = vals.size
         val slot = (right - left) / n
         val bw = minOf(slot * 0.62f, 22 * d)
-        p.color = Ui.INK
+        p.style = Paint.Style.FILL
+        p.textAlign = Paint.Align.CENTER
         for (i in 0 until n) {
-            val cx = left + slot * (i + 0.5f)
-            if (vals[i] > 0) {
-                val r = RectF(cx - bw / 2, minOf(y(vals[i]), bottom - 2 * d), cx + bw / 2, bottom)
-                c.drawRoundRect(r, 2 * d, 2 * d, p)
-            }
-            if (labels[i].isNotEmpty()) {
-                p.color = Ui.MUTED; p.textAlign = Paint.Align.CENTER; p.style = Paint.Style.FILL
-                c.drawText(labels[i], cx, height - 6 * d, p)
-                p.color = Ui.INK
-            }
+            if (labels[i].isEmpty()) continue
+            p.color = Ui.MUTED
+            c.drawText(labels[i], left + slot * (i + 0.5f), height - 6 * d, p)
         }
+
+        val save = c.save()
+        c.clipRect(left - 2 * d, 0f, right + 2 * d, height.toFloat())
+        c.translate(shift, 0f)
+        p.color = Ui.INK; p.alpha = (255 * barAlpha).toInt()
+        for (i in 0 until n) {
+            if (vals[i] <= 0) continue
+            val cx = left + slot * (i + 0.5f)
+            val r = RectF(cx - bw / 2, minOf(y(vals[i]), bottom - 2 * d), cx + bw / 2, bottom)
+            c.drawRoundRect(r, 2 * d, 2 * d, p)
+        }
+        c.restoreToCount(save)
 
         if (avg > 0) {
             p.color = Ui.ACCENT; p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f * d
+            p.alpha = (255 * barAlpha).toInt()
             p.pathEffect = DashPathEffect(floatArrayOf(6 * d, 4 * d), 0f)
             val path = Path().apply { moveTo(left, y(avg)); lineTo(right, y(avg)) }
             c.drawPath(path, p)
             p.pathEffect = null
         }
+        p.alpha = 255
     }
 }
