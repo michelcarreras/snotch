@@ -31,7 +31,7 @@ try {
     fail('Base de données indisponible', 500);
 }
 
-const INVITE_TTL = 48 * 3600;
+const INVITE_TTL = 12 * 3600;
 
 // Ouvert dans un navigateur : simple test que PHP et la base fonctionnent.
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -190,7 +190,7 @@ switch ($action) {
         out(status($db, $m, $day));
 
     case 'invite':
-        // Nouveau code valable 48 h ; il remplace le précédent, qui cesse aussitôt de marcher.
+        // Nouveau code valable 12 h ; il remplace le précédent, qui cesse aussitôt de marcher.
         $m = member($db, $in);
         $invite = rid(6);
         $db->prepare('UPDATE sn_groups SET invite = ?, invite_until = ? WHERE code = ?')

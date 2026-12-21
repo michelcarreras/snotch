@@ -96,8 +96,8 @@ class GroupActivity : Activity() {
         }
 
         col.label(if (groups.isEmpty()) "Rejoindre un groupe" else "Rejoindre un autre groupe")
-        col.text(tv("Demande un code d'invitation à un membre du groupe. Il reste valable 48 h.",
-            "Demandez un code d'invitation à un membre du groupe. Il reste valable 48 h."), 14f, Ui.MUTED, top = 6)
+        col.text(tv("Demande un code d'invitation à un membre du groupe. Il reste valable 12 h.",
+            "Demandez un code d'invitation à un membre du groupe. Il reste valable 12 h."), 14f, Ui.MUTED, top = 6)
         val code = col.field("Code d'invitation (6 caractères)")
         col.wideButton("Rejoindre") {
             if (!saveIdentity(name.text.toString())) return@wideButton
@@ -223,6 +223,15 @@ class GroupActivity : Activity() {
         col.bar(if (limit == 0) 1f else total.toFloat() / limit, 6)
         col.text("$total min utilisées sur $limit.", 15f, Ui.MUTED, top = 8)
 
+        col.label("Membres")
+        MemberBars.add(col, st, limit, maxIcons = 10, missing = { fetchIcons(ref, it) }) { m, mine ->
+            val n = m.optInt("craved")
+            val craved = if (n > 0) "$n craquage${if (n > 1) "s" else ""}" else null
+            val scope = memberScope(m, mine)
+            // Les icônes montrent les applis ; le texte reste pour les noms que cet appareil ne connaît pas.
+            listOfNotNull(craved, scope).joinToString(" · ").ifEmpty { null }
+        }
+
         col.label("Règles du groupe")
         val lines = mutableListOf(
             if (limit == 0) "Applis bloquées toute la journée" else "Temps commun : ${Store.duration(limit * 60_000L)} par jour"
@@ -239,15 +248,6 @@ class GroupActivity : Activity() {
         scopeSection(col, ref)
 
         inviteSection(col, ref)
-
-        col.label("Membres")
-        MemberBars.add(col, st, limit, maxIcons = 10, missing = { fetchIcons(ref, it) }) { m, mine ->
-            val n = m.optInt("craved")
-            val craved = if (n > 0) "$n craquage${if (n > 1) "s" else ""}" else null
-            val scope = memberScope(m, mine)
-            // Les icônes montrent les applis ; le texte reste pour les noms que cet appareil ne connaît pas.
-            listOfNotNull(craved, scope).joinToString(" · ").ifEmpty { null }
-        }
 
         if (!Notif.allowed(this)) {
             col.text(tv("Les alertes du groupe sont coupées : tu ne sauras pas quand quelqu'un craque.",
@@ -410,7 +410,7 @@ class GroupActivity : Activity() {
     }
 
     /**
-     * Code d'invitation : seule façon d'entrer dans le groupe. Valable 48 h ; tout membre peut en
+     * Code d'invitation : seule façon d'entrer dans le groupe. Valable 12 h ; tout membre peut en
      * créer un nouveau, qui remplace l'ancien.
      */
     private fun inviteSection(col: LinearLayout, ref: GroupRef) {
@@ -425,8 +425,8 @@ class GroupActivity : Activity() {
                 top = 10
             )
         } else {
-            col.text(tv("Pour faire entrer quelqu'un, crée un code. Il reste valable 48 h.",
-                "Pour faire entrer quelqu'un, créez un code. Il reste valable 48 h."), 14f, Ui.MUTED, top = 6)
+            col.text(tv("Pour faire entrer quelqu'un, crée un code. Il reste valable 12 h.",
+                "Pour faire entrer quelqu'un, créez un code. Il reste valable 12 h."), 14f, Ui.MUTED, top = 6)
             col.wideButton("Créer un code d'invitation", top = 10) { newInvite(ref) }
         }
     }

@@ -45,7 +45,7 @@ try {
     }
 }
 
-// 1.5 : on ne rejoint plus qu'avec un code d'invitation valable 48 h, et le groupe ne voit plus
+// 1.5 : on ne rejoint plus qu'avec un code d'invitation valable 12 h, et le groupe ne voit plus
 // que le temps total et le nombre de craquages de chacun, jamais le nom d'une appli.
 try {
     $db->query('SELECT invite FROM sn_groups LIMIT 1');
