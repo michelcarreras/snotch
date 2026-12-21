@@ -68,7 +68,7 @@ object PomoAlert {
         val pomo = store.pomoEnd != 0L
         val (title, text, raw) = if (kind == FOCUS_END) {
             if (pomo) Triple("Pause", "Concentration terminée, c'est la pause.", store.pomoSoundFocus)
-            else Triple("Pomodoro terminé", "Tu peux reprendre ton téléphone.", store.pomoSoundFocus)
+            else Triple("Pomodoro terminé", ctx.tv("Tu peux reprendre ton téléphone.", "Vous pouvez reprendre votre téléphone."), store.pomoSoundFocus)
         } else Triple("Pause terminée", if (store.pomoLoop) "C'est reparti pour une concentration." else "On reprend ?", store.pomoSoundBreak)
 
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
