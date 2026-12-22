@@ -88,12 +88,14 @@ function addMember(PDO $db, string $code, string $name): array {
 
 /**
  * Règles envoyées par l'appli : limite et plage horaire (minutes depuis minuit, bits lundi..dimanche).
+ * limit_min : 0 = toujours bloqué, -1 = pas de temps par jour (seulement avec une plage).
  * per_member : 1 = la limite vaut pour chacun, 0 = temps commun. null si l'appli ne l'envoie pas (version ancienne).
  */
 function rules(array $in): array {
     $minutes = function ($v, int $def): int { return is_numeric($v) ? max(0, min(24 * 60 - 1, (int)$v)) : $def; };
+    $lowest = empty($in['sched_on']) ? 0 : -1;
     return [
-        'limit_min' => max(0, min(24 * 60, (int)($in['limit_min'] ?? 120))),
+        'limit_min' => max($lowest, min(24 * 60, (int)($in['limit_min'] ?? 120))),
         'per_member' => isset($in['per_member']) ? (empty($in['per_member']) ? 0 : 1) : null,
         'sched_on' => empty($in['sched_on']) ? 0 : 1,
         'sched_start' => $minutes($in['sched_start'] ?? null, 22 * 60),
@@ -253,8 +255,10 @@ switch ($action) {
         }
         $db->prepare('UPDATE sn_groups SET limit_min = ?, per_member = ?, sched_on = ?, sched_start = ?, sched_end = ?, sched_days = ? WHERE code = ?')
            ->execute([$r['limit_min'], $r['per_member'], $r['sched_on'], $r['sched_start'], $r['sched_end'], $r['sched_days'], $m['group_code']]);
-        $text = 'a changé les règles : ' . $r['limit_min'] . ' min par jour' . ($r['per_member'] ? ' pour chacun' : ' en commun');
-        if ($r['sched_on']) $text .= ', plage bloquée de ' . hhmm($r['sched_start']) . ' à ' . hhmm($r['sched_end']);
+        $parts = [];
+        if ($r['limit_min'] >= 0) $parts[] = $r['limit_min'] . ' min par jour' . ($r['per_member'] ? ' pour chacun' : ' en commun');
+        if ($r['sched_on']) $parts[] = 'plage bloquée de ' . hhmm($r['sched_start']) . ' à ' . hhmm($r['sched_end']);
+        $text = 'a changé les règles : ' . implode(', ', $parts);
         event($db, $m, $text);
         out(status($db, $m, $day));
 

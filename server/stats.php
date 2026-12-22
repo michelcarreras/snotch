@@ -118,7 +118,7 @@ $nGroups = count($groups);
 $sizes = array_map(function ($g) { return (int)$g['members']; }, $groups);
 $nMembers = array_sum($sizes);
 $empty = count(array_filter($sizes, function ($n) { return $n === 0; }));
-$limits = array_map(function ($g) { return (int)$g['limit_min']; }, array_filter($groups, function ($g) { return $g['members'] > 0; }));
+$limits = array_map(function ($g) { return (int)$g['limit_min']; }, array_filter($groups, function ($g) { return $g['members'] > 0 && $g['limit_min'] >= 0; }));
 $withSched = array_filter($groups, function ($g) { return $g['members'] > 0 && $g['sched_on']; });
 $invites = count(array_filter($groups, function ($g) use ($now) { return (int)$g['invite_until'] > $now; }));
 $newMembers7 = (int)one($db, 'SELECT COUNT(*) FROM sn_members WHERE joined_at > ?', [$now - 7 * 86400]);
@@ -154,7 +154,7 @@ foreach ($days as $i => $d) {
         $perGroup[$c] = ($each[$c] ?? false) ? max($perGroup[$c] ?? 0, (int)$u['minutes']) : ($perGroup[$c] ?? 0) + (int)$u['minutes'];
     }
     $over = 0;
-    foreach ($perGroup as $code => $total) if (isset($limitOf[$code]) && $total >= $limitOf[$code]) $over++;
+    foreach ($perGroup as $code => $total) if (isset($limitOf[$code]) && $limitOf[$code] >= 0 && $total >= $limitOf[$code]) $over++;
     // Craquages : le compteur envoyé par l'appli (1.5 et plus), sinon les événements « a craqué ».
     $craved = max(array_sum(array_map(function ($u) { return (int)$u['craved']; }, $list)), $cravesByDay[$d] ?? 0);
     if ($i < 7) $active7[] = count($list);
@@ -176,7 +176,7 @@ foreach ($withSched as $g) {
     $schedCounts[$k] = ($schedCounts[$k] ?? 0) + 1;
 }
 arsort($schedCounts);
-$active = count($limits);
+$active = count(array_filter($groups, function ($g) { return $g['members'] > 0; }));
 
 // ---------- page ----------
 
@@ -194,7 +194,7 @@ $html .= '<h2>Taille des groupes</h2><table><tr><th>Membres</th><th class="n">Gr
     . '</table><p class="note">Moyenne : ' . ($nGroups - $empty ? number_format($nMembers / ($nGroups - $empty), 1, ',', '') : '–') . ' membre(s) par groupe.</p>';
 
 $html .= '<h2>Limite choisie</h2><table><tr><th>Limite par jour</th><th class="n">Groupes</th><th class="n">Part</th></tr>'
-    . rows(bucket($limits, ['0 (tout bloqué)' => 0, '30 min ou moins' => 30, '31 min à 1 h' => 60, '1 h à 2 h' => 120, '2 h à 3 h' => 180, 'plus de 3 h' => null]), $active)
+    . rows(bucket($limits, ['0 (tout bloqué)' => 0, '30 min ou moins' => 30, '31 min à 1 h' => 60, '1 h à 2 h' => 120, '2 h à 3 h' => 180, 'plus de 3 h' => null]), count($limits))
     . '</table><p class="note">Médiane : ' . dur(median($limits)) . '. Même limite pour chacun : '
     . count(array_filter($groups, function ($g) { return $g['members'] > 0 && $g['per_member']; })) . ' groupe(s) sur ' . $active . '.</p>';
 

@@ -2,49 +2,99 @@ package fr.carreras.snotch
 
 import android.app.Activity
 import android.app.TimePickerDialog
+import android.content.res.ColorStateList
+import android.view.View
+import android.view.ViewGroup
 import android.widget.LinearLayout
+import android.widget.Switch
 
 /** Morceaux d'écran partagés par l'édition d'une règle perso et celle des règles d'un groupe. */
 
 /**
- * « Quand bloquer ? » : toujours, ou après un temps par jour et/ou à certaines heures.
+ * « Quand bloquer ? » : trois interrupteurs. « Toujours » éteint les deux autres, qui peuvent servir
+ * seuls ou ensemble. Les réglages du dessous restent affichés, grisés tant que leur interrupteur est éteint.
  * Dans les données, « toujours » est une limite à 0 et « pas de limite » vaut -1.
- * [needLimit] : un groupe a forcément une limite (toujours, ou un temps par jour).
+ * [defaultMin] : temps proposé quand il n'y en a pas encore. [underLimit] ajoute des réglages qui
+ * vont avec le temps par jour, grisés avec lui.
  */
-fun Activity.whenEditor(col: LinearLayout, limit: Int, sched: Schedule, needLimit: Boolean, changed: (Int, Schedule) -> Unit) {
+fun Activity.whenEditor(
+    col: LinearLayout, limit: Int, sched: Schedule, defaultMin: Int,
+    underLimit: (LinearLayout.() -> Unit)? = null, changed: (Int, Schedule) -> Unit,
+) {
     var l = limit
-    var s = sched
-    var minutes = if (limit > 0) limit else if (needLimit) 120 else 30
-    val box = column()
-    col.addView(box, LinearLayout.LayoutParams(-1, -2))
-    fun draw() {
-        fun update(nl: Int, ns: Schedule) { l = nl; s = ns; changed(l, s); draw() }
-        box.removeAllViews()
-        val always = l == 0
-        fun option(name: String, on: Boolean, top: Int, tap: () -> Unit) {
-            box.wideButton((if (on) "✓  " else "") + name, primary = on, top = top) { tap() }
-        }
-        option("Toujours", always, 8) {
-            if (!always) update(0, s.copy(on = false)) else update(minutes, s)
-        }
-        option("Après un temps par jour", l > 0, 10) {
-            if (l <= 0) update(minutes, s) else if (!needLimit) update(-1, s)
-        }
-        if (l > 0) limitEditor(box, l) { minutes = it; l = it; changed(l, s) }
-        // Toujours fermée : une plage n'ajoute rien.
-        option("À certaines heures", s.on && !always, 10) {
-            if (always) update(if (needLimit) minutes else -1, s.copy(on = true)) else update(l, s.copy(on = !s.on))
-        }
-        if (s.on && !always) scheduleEditor(box, s) { s = it; changed(l, s) }
-        val note = when {
-            always -> "Fermé toute la journée, tous les jours."
+    var s = if (limit == 0) sched.copy(on = false) else sched
+    var minutes = if (limit > 0) limit else defaultMin
+    var painting = false
+    var refresh = {}
+
+    fun option(name: String, top: Int, flip: (Boolean) -> Unit) = col.switch(name, top) { on ->
+        if (!painting) { flip(on); changed(l, s); refresh() }
+    }
+
+    val always = option("Toujours", 8) { on ->
+        if (on) { l = 0; s = s.copy(on = false) } else l = -1
+    }
+    val daily = option("Après un temps par jour", 14) { on -> l = if (on) minutes else -1 }
+    val limitBox = column()
+    col.addView(limitBox, LinearLayout.LayoutParams(-1, -2))
+    limitEditor(limitBox, minutes) { minutes = it; if (l > 0) { l = it; changed(l, s) } }
+    underLimit?.invoke(limitBox)
+
+    val hours = option("À certaines heures", 18) { on ->
+        if (on && l == 0) l = -1
+        s = s.copy(on = on)
+    }
+    val hoursBox = column()
+    col.addView(hoursBox, LinearLayout.LayoutParams(-1, -2))
+    scheduleEditor(hoursBox, s) { s = it.copy(on = s.on); changed(l, s) }
+
+    val note = col.text("", 14f, Ui.MUTED, top = 14)
+    refresh = {
+        painting = true
+        always.isChecked = l == 0
+        daily.isChecked = l > 0
+        hours.isChecked = s.on
+        painting = false
+        limitBox.greyed(l <= 0)
+        hoursBox.greyed(!s.on)
+        val line = when {
+            l == 0 -> "Fermé toute la journée, tous les jours."
             l > 0 && s.on -> "Les deux s'ajoutent : fermé pendant ces heures, et aussi une fois le temps du jour écoulé."
             l < 0 && !s.on -> tv("Choisis au moins une option.", "Choisissez au moins une option.")
             else -> null
         }
-        if (note != null) box.text(note, 14f, Ui.MUTED, top = 10)
+        note.text = line ?: ""
+        note.visibility = if (line == null) View.GONE else View.VISIBLE
     }
-    draw()
+    refresh()
+}
+
+/** Un interrupteur sur toute la largeur, nom à gauche. */
+private fun LinearLayout.switch(name: String, top: Int, changed: (Boolean) -> Unit): Switch {
+    val on = intArrayOf(android.R.attr.state_checked)
+    val off = intArrayOf()
+    val sw = Switch(context).apply {
+        text = name
+        textSize = 17f
+        typeface = Ui.BODY_BOLD
+        setTextColor(Ui.INK)
+        minHeight = context.dp(48)
+        thumbTintList = ColorStateList(arrayOf(on, off), intArrayOf(Ui.ACCENT, Ui.MUTED))
+        trackTintList = ColorStateList(arrayOf(on, off), intArrayOf(Ui.ACCENT, Ui.MUTED))
+        setOnCheckedChangeListener { _, checked -> changed(checked) }
+    }
+    addView(sw, LinearLayout.LayoutParams(-1, -2).apply { topMargin = context.dp(top) })
+    return sw
+}
+
+/** Grise un bloc de réglages et le rend inactif, sans le cacher. */
+private fun View.greyed(off: Boolean) {
+    fun enable(v: View) {
+        v.isEnabled = !off
+        if (v is ViewGroup) for (i in 0 until v.childCount) enable(v.getChildAt(i))
+    }
+    enable(this)
+    alpha = if (off) 0.38f else 1f
 }
 
 /** Temps autorisé par jour, en minutes (5 au moins). [changed] est appelé à chaque modification. */
