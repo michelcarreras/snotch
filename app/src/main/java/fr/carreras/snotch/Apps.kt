@@ -3,6 +3,7 @@ package fr.carreras.snotch
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Drawable
+import android.net.Uri
 import android.provider.Settings
 import android.provider.Telephony
 import android.telecom.TelecomManager
@@ -55,7 +56,7 @@ object Apps {
 
     /**
      * Ce qui reste toujours ouvert quand on ferme « tout le téléphone » : accueil, système, Snotch,
-     * claviers, Réglages, horloge (pour le réveil), et le téléphone et les SMS si [calls].
+     * claviers, Réglages, horloge (pour le réveil), désinstallation et autorisations, et le téléphone et les SMS si [calls].
      */
     fun essentials(ctx: Context, calls: Boolean): Set<String> {
         // Revu toutes les minutes au plus : l'écran de blocage le consulte à chaque changement d'appli.
@@ -71,6 +72,7 @@ object Apps {
         s += launchers(ctx)
         s += settings(ctx)
         s += clocks(ctx)
+        s += installers(ctx)
         runCatching {
             (ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
                 .enabledInputMethodList.forEach { s += it.packageName }
@@ -85,6 +87,17 @@ object Apps {
         }
         return s
     }
+
+    /**
+     * Les fenêtres système qui désinstallent une appli ou demandent une autorisation. Les bloquer empêcherait
+     * de désinstaller Snotch, ce que Google interdit à une appli d'accessibilité.
+     */
+    private fun installers(ctx: Context): Set<String> =
+        setOf("com.android.packageinstaller", "com.google.android.packageinstaller", "com.samsung.android.packageinstaller",
+            "com.miui.packageinstaller", "com.android.permissioncontroller", "com.google.android.permissioncontroller",
+            "com.samsung.android.permissioncontroller") +
+            ctx.packageManager.queryIntentActivities(Intent(Intent.ACTION_DELETE, Uri.parse("package:${ctx.packageName}")), 0)
+                .map { it.activityInfo.packageName }
 
     /** L'horloge : un réveil ou un minuteur qui sonne ne doit jamais se retrouver derrière l'écran de blocage. */
     private fun clocks(ctx: Context): Set<String> =

@@ -76,6 +76,13 @@ object Ui {
     /** Un texte en deux formes : tutoiement (par défaut) ou vouvoiement, selon le réglage. */
     fun Context.tv(tu: String, vous: String): String = if (Store(this).formal) vous else tu
 
+    /** Numéro de build installé ; `longVersionCode` n'existe qu'à partir d'Android 9. */
+    fun Context.versionCode(): Long {
+        val pi = packageManager.getPackageInfo(packageName, 0)
+        @Suppress("DEPRECATION")
+        return if (android.os.Build.VERSION.SDK_INT >= 28) pi.longVersionCode else pi.versionCode.toLong()
+    }
+
     fun Context.dp(v: Int): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
 

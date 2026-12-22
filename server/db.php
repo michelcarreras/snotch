@@ -82,3 +82,6 @@ try {
 $db->exec('CREATE TABLE IF NOT EXISTS sn_icons (
     group_code VARCHAR(8) NOT NULL, name_key VARCHAR(80) NOT NULL, png TEXT NOT NULL, updated_at INT NOT NULL,
     PRIMARY KEY (group_code, name_key))');
+
+// Membres retirés par le plus ancien du groupe : leur appli doit l'apprendre pour oublier le groupe et ses règles.
+$db->exec('CREATE TABLE IF NOT EXISTS sn_removed (token VARCHAR(40) PRIMARY KEY, removed_at INT NOT NULL)');

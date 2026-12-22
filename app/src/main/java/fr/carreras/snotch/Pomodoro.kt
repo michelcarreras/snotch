@@ -3,6 +3,7 @@ package fr.carreras.snotch
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.provider.Settings
 
 /**
@@ -18,6 +19,9 @@ object Pomodoro {
         advance(store, System.currentTimeMillis())
         return store.focusUntil > System.currentTimeMillis()
     }
+
+    /** Mode strict et session en cours : on ne peut ni l'arrêter ni assouplir ce qu'elle ferme. */
+    fun locked(store: Store): Boolean = store.strictFocus && active(store)
 
     /** Série en cours : si la pause est finie à l'instant [now], passe à la concentration suivante (plusieurs d'un coup si besoin). */
     fun advance(store: Store, now: Long) {
@@ -89,6 +93,12 @@ object Pomodoro {
         } else if (store.dndPrev != -1) {
             val prev = store.dndPrev
             store.dndPrev = -1
+            // Android 15 : l'appli ne pilote plus que sa propre règle. « Tout » la désactive, sans toucher
+            // au Ne pas déranger de l'utilisateur ; remettre l'ancien filtre la laisserait active.
+            if (Build.VERSION.SDK_INT >= 35) {
+                nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+                return
+            }
             val cur = nm.currentInterruptionFilter
             if (cur == NotificationManager.INTERRUPTION_FILTER_PRIORITY || cur == NotificationManager.INTERRUPTION_FILTER_ALARMS) {
                 nm.setInterruptionFilter(if (prev == NotificationManager.INTERRUPTION_FILTER_UNKNOWN) NotificationManager.INTERRUPTION_FILTER_ALL else prev)

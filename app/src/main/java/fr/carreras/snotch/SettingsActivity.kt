@@ -94,7 +94,12 @@ class SettingsActivity : Activity() {
     private fun concentration(col: LinearLayout) {
         toggle(col, "Mode strict", store.strictFocus,
             "Une fois lancé, un pomodoro ne peut plus être arrêté avant la fin."
-        ) { store.strictFocus = it }
+        ) {
+            if (!it && Pomodoro.locked(store)) {
+                Toast.makeText(this, "Le mode strict reste activé jusqu'à la fin de la session.", Toast.LENGTH_LONG).show()
+                render()
+            } else store.strictFocus = it
+        }
         col.text("Les durées, le téléphone et les applis toujours autorisées se règlent dans l'onglet Concentration.", 14f, Ui.MUTED, top = 10)
 
         col.label("Son et vibration")
@@ -250,7 +255,7 @@ class SettingsActivity : Activity() {
         val pi = packageManager.getPackageInfo(packageName, 0)
         col.label("Version", top = 10)
         col.text("Snotch ${pi.versionName}", 22f, Ui.INK, Ui.DISPLAY, 6)
-        col.text("Build ${pi.longVersionCode}", 13f, Ui.MUTED, top = 2)
+        col.text("Build ${versionCode()}", 13f, Ui.MUTED, top = 2)
         val info = col.text(Updater.summary(this), 14f, Ui.MUTED, top = 8)
         col.wideButton("Vérifier les mises à jour", primary = true, top = 8) {
             info.text = "Vérification…"

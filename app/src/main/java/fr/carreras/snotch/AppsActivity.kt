@@ -43,6 +43,12 @@ class AppsActivity : Activity() {
         super.onCreate(savedInstanceState)
         store = Store(this)
         Ui.applyTheme(this)
+        if (pomo && Pomodoro.locked(store)) {
+            android.widget.Toast.makeText(this, "Mode strict : la liste ne change pas pendant la session.",
+                android.widget.Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
         if (pomo) {
             selected += store.alwaysAllowed
         } else if (group != null) {

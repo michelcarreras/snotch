@@ -15,6 +15,7 @@ class Watcher(private val ctx: Context) {
     private val store = Store(ctx)
     private var current: String? = null
     private var lastRuleCheck = 0L
+    private var lastSyncTry = 0L
     private var lastBlock = 0L
     private var lastBlockedPkg: String? = null
 
@@ -40,7 +41,8 @@ class Watcher(private val ctx: Context) {
             lastRuleCheck = now
             check(pkg)
         }
-        if (now - store.lastSync > SYNC_EVERY) Group.sync(ctx)
+        // lastSync n'avance qu'à la fin d'une synchro : sans lastSyncTry, un réseau lent en empilerait une par seconde.
+        if (now - maxOf(store.lastSync, lastSyncTry) > SYNC_EVERY) { lastSyncTry = now; Group.sync(ctx) }
         if (now - store.lastUpdateCheck > Updater.EVERY) Updater.check(ctx, interactive = false)
     }
 

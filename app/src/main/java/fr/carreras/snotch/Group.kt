@@ -23,6 +23,10 @@ object Group {
 
     class ApiError(msg: String) : Exception(msg)
 
+    /** Messages du serveur (api.php) quand le membre n'existe plus, ou a été retiré par un autre. */
+    const val NOT_A_MEMBER = "Tu ne fais plus partie de ce groupe"
+    const val REMOVED = "Tu as été retiré de ce groupe"
+
     /** Appel bloquant. À lancer hors du thread principal. */
     fun call(server: String, body: JSONObject): JSONObject {
         val conn = URL(server).openConnection() as HttpURLConnection
@@ -78,7 +82,13 @@ object Group {
                         .put("craved", store.groupCraved(g.token))
                     keep(app, store, g.token, call(store.serverUrl, body), named = groups.size > 1)
                     runCatching { GroupIcons.upload(app, store, g) }
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    // Retiré du groupe : ses règles ne doivent plus s'appliquer ici.
+                    if (e.message == REMOVED) {
+                        store.leaveGroup(g.token)
+                        notify(app, g.token, g.token.hashCode(), app.tv("Tu as été retiré du groupe ${g.name}.",
+                            "Vous avez été retiré du groupe ${g.name}."))
+                    }
                 }
             }
             store.lastSync = System.currentTimeMillis()

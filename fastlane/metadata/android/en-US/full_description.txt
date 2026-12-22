@@ -15,6 +15,6 @@ Group mode: a shared time allowance, the list of members with their screen time 
 
 Only one permission to grant on first launch: the accessibility service, to know which app has just opened, show the block screen and count the time spent. Usage access is optional: it adds your history from before the install.
 
-Accessibility service use: Snotch uses it only to detect the app in the foreground, block the ones you picked and count your time in each. It reads only that app's name and when it opened, never screen content, what you type or your messages, and that name stays on the phone, except in group mode: if you force a block, it is sent to your group's server. The app explains this and asks for your consent before opening the settings. You can turn it off at any time in Settings > Accessibility > Snotch, or uninstall the app: Snotch never prevents it.
+Accessibility service use: Snotch uses it only to detect the app in the foreground, block the ones you picked and count your time in each. It reads only that app's name and when it opened, never screen content, what you type or your messages, and the name of the open app stays on the phone. In group mode, only the names and icons of the apps you chose to count, your total time and the number of forced blocks are sent. The app explains this and asks for your consent before opening the settings. You can turn it off at any time in Settings > Accessibility > Snotch, or uninstall the app: Snotch never prevents it.
 
 No ads, no trackers, no account.

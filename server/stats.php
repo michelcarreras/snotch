@@ -46,7 +46,7 @@ if (strlen($password) < 10) {
 session_name('snotch_stats');
 session_set_cookie_params(['httponly' => true, 'samesite' => 'Strict', 'secure' => !empty($_SERVER['HTTPS'])]);
 session_start();
-$who = 'stats:' . hash('sha256', $_SERVER['REMOTE_ADDR'] ?? '');
+$who = hash('sha256', 'stats:' . ($_SERVER['REMOTE_ADDR'] ?? ''));
 $db->prepare('DELETE FROM sn_fails WHERE failed_at < ?')->execute([time() - 3600]);
 $error = '';
 if (isset($_POST['logout'])) {

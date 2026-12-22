@@ -17,6 +17,7 @@ import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.provider.Settings
 
 /**
  * Son et vibration de fin de concentration (début de la pause) et de fin de pause.
@@ -47,14 +48,34 @@ object PomoAlert {
         ctx, 20 + kind, Intent(ctx, PomoReceiver::class.java).putExtra("kind", kind), PendingIntent.FLAG_IMMUTABLE or flags
     )
 
+    private fun canExact(am: AlarmManager) = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+
+    /** À l'heure pile si Android le permet, sinon quand il veut (parfois plusieurs minutes après). */
+    private fun ring(am: AlarmManager, at: Long, pi: PendingIntent) {
+        if (canExact(am)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+    }
+
+    /** L'autorisation facultative « Alarmes et rappels » (Android 12 et plus). */
+    fun exactStep(ctx: Context): List<Step> {
+        if (Build.VERSION.SDK_INT < 31) return emptyList()
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        return listOf(Step(
+            ctx.tv("Pomodoro à l'heure : sans l'autorisation « Alarmes et rappels », la sonnerie de fin peut arriver en retard quand l'écran est éteint.",
+                "Pomodoro à l'heure : sans l'autorisation « Alarmes et rappels », la sonnerie de fin peut arriver en retard quand l'écran est éteint."),
+            "Autoriser les alarmes",
+            canExact(am)
+        ) { it.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${it.packageName}"))) })
+    }
+
     /** Programme les alarmes de la session en cours (remplace les précédentes). */
     fun schedule(ctx: Context, store: Store) {
         cancel(ctx)
         val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         if (store.focusUntil <= System.currentTimeMillis()) return
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, store.focusUntil, pending(ctx, FOCUS_END))
+        ring(am, store.focusUntil, pending(ctx, FOCUS_END))
         if (store.pomoEnd != 0L)
-            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, store.pomoEnd + store.pomoBreakMin * 60_000L, pending(ctx, BREAK_END))
+            ring(am, store.pomoEnd + store.pomoBreakMin * 60_000L, pending(ctx, BREAK_END))
     }
 
     fun cancel(ctx: Context) {
@@ -90,7 +111,7 @@ object PomoAlert {
                 RingtoneManager.getRingtone(ctx, u)?.apply {
                     audioAttributes = AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
-                    isLooping = false
+                    if (Build.VERSION.SDK_INT >= 28) isLooping = false
                     play()
                 }
             }.getOrNull()
