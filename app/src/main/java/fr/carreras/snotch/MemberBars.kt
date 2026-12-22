@@ -93,7 +93,8 @@ object MemberBars {
 
     /**
      * Les membres du groupe, du plus gros consommateur au plus petit : nom, temps, barre, icônes des applis.
-     * [limitMin] est le temps total du groupe, c'est le bout droit des barres.
+     * [limitMin] est le temps total du groupe, c'est le bout droit des barres ; sans limite (-1),
+     * les barres se comparent au plus gros consommateur.
      * [extra] ajoute une ligne sous chaque membre (craquages, choix d'applis).
      */
     fun add(col: LinearLayout, st: JSONObject, limitMin: Int, maxIcons: Int, missing: ((List<String>) -> Unit)? = null, extra: ((JSONObject, Boolean) -> String?)? = null) {
@@ -118,7 +119,12 @@ object MemberBars {
             col.addView(head, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 .apply { topMargin = ctx.dp(14) })
 
-            val f = if (limitMin <= 0) (if (minutes > 0) 1f else 0f) else minutes.toFloat() / limitMin
+            val f = when {
+                limitMin > 0 -> minutes.toFloat() / limitMin
+                limitMin == 0 -> if (minutes > 0) 1f else 0f
+                // pas de limite : jamais « plein » (couleur de dépassement)
+                else -> minutes * 0.95f / sorted.first().optInt("minutes").coerceAtLeast(1)
+            }
             col.addView(TimeBar(ctx, f), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ctx.dp(8))
                 .apply { topMargin = ctx.dp(6) })
 

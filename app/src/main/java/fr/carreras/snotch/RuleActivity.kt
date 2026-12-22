@@ -146,7 +146,7 @@ class RuleActivity : Activity() {
         }
 
         col.label("Quand bloquer ?")
-        whenEditor(col, r.limitMin, r.schedule, needLimit = false) { limit, s ->
+        whenEditor(col, r.limitMin, r.schedule, defaultMin = 30) { limit, s ->
             r.limitMin = limit
             r.schedOn = s.on; r.schedStart = s.start; r.schedEnd = s.end; r.schedDays = s.days
         }

@@ -94,7 +94,7 @@ class GroupActivity : Activity() {
         rulesEditor(col, rules)
         col.text("Tout membre pourra changer ces règles ensuite.", 14f, Ui.MUTED, top = 14)
         col.wideButton("Créer", primary = true, top = 24) {
-            if (!saveIdentity(name.text.toString())) return@wideButton
+            if (blocksNothing(rules) || !saveIdentity(name.text.toString())) return@wideButton
             val body = JSONObject(rules.toString()).put("action", "create").put("name", store.myName)
                 .put("group_name", gName.text.toString().ifBlank { "Mon groupe" })
             askConsent { joinWith(body) }
@@ -123,17 +123,22 @@ class GroupActivity : Activity() {
         col.text("Sur les applis que chaque membre choisit de faire compter.", 14f, Ui.MUTED, top = 6)
         val initial = Schedule(e.optInt("sched_on") != 0, e.optInt("sched_start", 22 * 60),
             e.optInt("sched_end", 7 * 60), e.optInt("sched_days", 0b1111111))
-        val share = column()
-        fun showShare() { share.visibility = if (e.optInt("limit_min") > 0) View.VISIBLE else View.GONE }
-        whenEditor(col, e.optInt("limit_min", 120), initial, needLimit = true) { limit, s ->
+        val share: LinearLayout.() -> Unit = {
+            label("Le temps par jour est", 18)
+            shareChoice(this, e.optInt("per_member") != 0) { e.put("per_member", if (it) 1 else 0) }
+        }
+        whenEditor(col, e.optInt("limit_min", 120), initial, defaultMin = 120, underLimit = share) { limit, s ->
             e.put("limit_min", limit).put("sched_on", if (s.on) 1 else 0).put("sched_start", s.start)
                 .put("sched_end", s.end).put("sched_days", s.days)
-            showShare()
         }
-        share.label("Le temps par jour est")
-        shareChoice(share, e.optInt("per_member") != 0) { e.put("per_member", if (it) 1 else 0) }
-        col.addView(share, LinearLayout.LayoutParams(-1, -2))
-        showShare()
+    }
+
+    /** Ni temps par jour ni plage : le groupe ne bloquerait rien. */
+    private fun blocksNothing(e: JSONObject): Boolean {
+        if (e.optInt("limit_min") >= 0 || e.optInt("sched_on") != 0) return false
+        toast(tv("Choisis quand bloquer : toujours, après un temps par jour ou à certaines heures.",
+            "Choisissez quand bloquer : toujours, après un temps par jour ou à certaines heures."))
+        return true
     }
 
     private fun saveIdentity(name: String): Boolean {
@@ -205,6 +210,8 @@ class GroupActivity : Activity() {
     private fun warnOldServer(sent: JSONObject, got: JSONObject) {
         if (sent.optInt("per_member") == 1 && got.optJSONObject("group")?.has("per_member") != true)
             toast("Le serveur n'est pas à jour : la limite reste un temps commun pour l'instant.")
+        if (sent.optInt("limit_min") < 0 && (got.optJSONObject("group")?.optInt("limit_min") ?: -1) >= 0)
+            toast("Le serveur n'est pas à jour : il a gardé une limite par jour.")
     }
 
     /** Une limite à partager, ou la même pour chacun. */
@@ -247,11 +254,14 @@ class GroupActivity : Activity() {
             // Même limite pour chacun : seul mon temps compte pour moi.
             if (!each || m.optString("id") == st.optString("me")) total += m.optInt("minutes")
         }
-        col.label(if (each) tv("Ton temps restant", "Votre temps restant") else "Temps restant pour le groupe", 22)
-        val left = (limit - total).coerceAtLeast(0)
-        col.text(Store.duration(left * 60_000L), 48f, if (left == 0) Ui.ACCENT else Ui.INK, Ui.DISPLAY, 2)
-        col.bar(if (limit == 0) 1f else total.toFloat() / limit, 6)
-        col.text("$total min utilisées sur $limit.", 15f, Ui.MUTED, top = 8)
+        // Sans temps par jour (plage seule), il n'y a rien à décompter.
+        if (limit >= 0) {
+            col.label(if (each) tv("Ton temps restant", "Votre temps restant") else "Temps restant pour le groupe", 22)
+            val left = (limit - total).coerceAtLeast(0)
+            col.text(Store.duration(left * 60_000L), 48f, if (left == 0) Ui.ACCENT else Ui.INK, Ui.DISPLAY, 2)
+            col.bar(if (limit == 0) 1f else total.toFloat() / limit, 6)
+            col.text("$total min utilisées sur $limit.", 15f, Ui.MUTED, top = 8)
+        }
 
         col.label("Membres")
         MemberBars.add(col, st, limit, maxIcons = 10, missing = { fetchIcons(ref, it) }) { m, mine ->
@@ -271,11 +281,12 @@ class GroupActivity : Activity() {
         val lines = mutableListOf(
             when {
                 limit == 0 -> "Applis toujours bloquées"
+                limit < 0 -> "Pas de temps limité par jour"
                 each -> "Même limite pour chacun : ${Store.duration(limit * 60_000L)} par jour"
                 else -> "Temps commun : ${Store.duration(limit * 60_000L)} par jour"
             }
         )
-        if (limit > 0) lines += if (ref.schedule.on) "Plage bloquée ${ref.schedule.describe()}" else "Pas de plage horaire"
+        if (limit != 0) lines += if (ref.schedule.on) "Plage bloquée ${ref.schedule.describe()}" else "Pas de plage horaire"
         col.text(lines.joinToString("\n"), 16f, top = 8)
         col.text(tv("Elles s'appliquent aux applis que tu fais compter ci-dessous, en plus de tes propres règles : la plus stricte bloque. Tout membre peut les modifier, le groupe est prévenu.",
             "Elles s'appliquent aux applications que vous faites compter ci-dessous, en plus de vos propres règles : la plus stricte bloque. Tout membre peut les modifier, le groupe est prévenu."), 14f, Ui.MUTED, top = 6)
@@ -352,7 +363,7 @@ class GroupActivity : Activity() {
     }
 
     private fun saveRules(ref: GroupRef, e: JSONObject) {
-        if (busy) return
+        if (busy || blocksNothing(e)) return
         busy = true
         val body = JSONObject().put("action", "rules").put("token", ref.token).put("day", Store.today())
         for (k in listOf("limit_min", "per_member", "sched_on", "sched_start", "sched_end", "sched_days")) body.put(k, e.opt(k))
