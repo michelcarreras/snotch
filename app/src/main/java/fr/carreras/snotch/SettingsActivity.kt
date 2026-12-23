@@ -35,13 +35,14 @@ class SettingsActivity : Activity() {
     private val tabs = listOf("Concentration", "Blocage", "Groupe", "Affichage", "À propos")
     private var tab = 0
 
-    /** Glisser sur l'écran passe à l'onglet voisin. */
-    private val swipe by lazy { HSwipe(this) { d ->
+    /** Glisser sur l'écran passe à l'onglet voisin : la page suit le doigt. */
+    private val swipe by lazy { HSwipe(this, follow = true, canGo = { d -> tab + d in tabs.indices }) { d ->
         val n = tab + d
         if (n !in tabs.indices) HSwipe.NO else { tab = n; render(); HSwipe.PAGE }
     } }
 
-    override fun dispatchTouchEvent(ev: MotionEvent): Boolean { swipe.feed(ev); return super.dispatchTouchEvent(ev) }
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean =
+        swipe.handle(ev) { super@SettingsActivity.dispatchTouchEvent(it) } || super.dispatchTouchEvent(ev)
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
