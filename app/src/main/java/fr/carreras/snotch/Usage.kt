@@ -45,6 +45,9 @@ object Usage {
         return result
     }
 
+    /** Oublie le cache : à appeler quand une pause commence ou se termine. */
+    fun invalidate() { cacheAt = 0L }
+
     /** ms au premier plan par nom de paquet entre deux instants. */
     fun range(ctx: Context, from: Long, to: Long): Map<String, Long> = compute(ctx, from, to)
 
@@ -81,7 +84,20 @@ object Usage {
 
     /** Chaque moment passé sur une appli entre from et to, depuis la meilleure source disponible. */
     private fun intervals(ctx: Context, from: Long, to: Long, add: (String, Long, Long) -> Unit) {
-        if (hasPermission(ctx)) system(ctx, from, to, add) else Journal.intervals(ctx, from, to, add)
+        // Le temps passé pendant une pause ne compte pour rien : ni limites, ni groupes, ni statistiques.
+        val pauses = Store(ctx).pausePeriods.filter { it[1] > from && it[0] < to }.sortedBy { it[0] }
+        val sink: (String, Long, Long) -> Unit = if (pauses.isEmpty()) add else { p, start, end ->
+            var a = start
+            for (z in pauses) {
+                if (z[1] <= a) continue
+                if (z[0] >= end) break
+                if (z[0] > a) add(p, a, z[0])
+                a = maxOf(a, z[1])
+                if (a >= end) break
+            }
+            if (a < end) add(p, a, end)
+        }
+        if (hasPermission(ctx)) system(ctx, from, to, sink) else Journal.intervals(ctx, from, to, sink)
     }
 
     /** Moments d'usage lus dans les événements premier plan / arrière-plan d'Android. */

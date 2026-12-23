@@ -196,6 +196,32 @@ class Store(context: Context) {
 
     val paused: Boolean get() = pauseUntil > System.currentTimeMillis()
 
+    /** Périodes de pause passées et en cours, [début, fin] en ms : le temps d'écran de ces moments ne compte pas. */
+    var pausePeriods: List<LongArray>
+        get() = runCatching {
+            val a = org.json.JSONArray(p.getString("pause_periods", "[]"))
+            List(a.length()) { i -> a.getJSONArray(i).let { longArrayOf(it.getLong(0), it.getLong(1)) } }
+        }.getOrDefault(emptyList())
+        set(v) = p.edit().putString("pause_periods", org.json.JSONArray(v.map { org.json.JSONArray(listOf(it[0], it[1])) }).toString()).apply()
+
+    /** Met en pause jusqu'à [until] (remplace la pause en cours, dont la fin devient maintenant). */
+    fun startPause(until: Long) = synchronized(LOCK) {
+        val now = System.currentTimeMillis()
+        endPause()
+        val old = pausePeriods.filter { it[1] > now - 90L * 86_400_000L }
+        pausePeriods = old + longArrayOf(now, until)
+        pauseUntil = until
+        Usage.invalidate()
+    }
+
+    /** Reprend maintenant : la période de pause en cours s'arrête ici. */
+    fun endPause() = synchronized(LOCK) {
+        val now = System.currentTimeMillis()
+        pausePeriods = pausePeriods.map { if (it[0] <= now && it[1] > now) longArrayOf(it[0], now) else it }
+        pauseUntil = 0
+        Usage.invalidate()
+    }
+
     // --- passe-droits temporaires ("ouvrir quand même") ---
     fun passUntil(pkg: String): Long = p.getLong("pass_$pkg", 0)
     fun setPass(pkg: String, until: Long) = p.edit().putLong("pass_$pkg", until).apply()
