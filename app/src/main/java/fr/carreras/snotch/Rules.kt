@@ -74,7 +74,6 @@ object Rules {
 
     /** Mon temps du jour sur les applis qui comptent dans ce groupe, envoyé au serveur. */
     fun groupMineMs(ctx: Context, store: Store, g: GroupRef, fresh: Boolean = false): Long {
-        if (store.paused) return 0L // en pause, le groupe ne voit pas mon temps
         val covers = groupCovers(ctx, store, g)
         return Usage.today(ctx, fresh).entries.sumOf { (pkg, ms) -> if (covers(pkg)) ms else 0L }
     }
