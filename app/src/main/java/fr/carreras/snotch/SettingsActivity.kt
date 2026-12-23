@@ -188,8 +188,8 @@ class SettingsActivity : Activity() {
                 15f, Ui.ACCENT, Ui.BODY_BOLD, 6)
             col.wideButton("Reprendre maintenant", primary = true, top = 10) { store.endPause(); render() }
         } else {
-            col.text(tv("Pour les vacances ou une période sans règles : rien n'est bloqué, ton temps d'écran n'est pas compté (ni limites, ni groupes, ni statistiques) et ta série est gelée, ni cassée ni prolongée.",
-                "Pour les vacances ou une période sans règles : rien n'est bloqué, votre temps d'écran n'est pas compté (ni limites, ni groupes, ni statistiques) et votre série est gelée, ni cassée ni prolongée."),
+            col.text(tv("Pour les vacances ou une période sans règles : rien n'est bloqué, ton temps d'écran n'entame ni tes limites ni celles des groupes (il reste dans les statistiques) et ta série est gelée, ni cassée ni prolongée.",
+                "Pour les vacances ou une période sans règles : rien n'est bloqué, votre temps d'écran n'entame ni vos limites ni celles des groupes (il reste dans les statistiques) et votre série est gelée, ni cassée ni prolongée."),
                 14f, Ui.MUTED, top = 6)
         }
         col.text(if (store.paused) "Changer la durée" else "Mettre en pause", 14f, Ui.INK, Ui.BODY_BOLD, 12)

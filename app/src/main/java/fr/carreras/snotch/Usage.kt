@@ -39,7 +39,7 @@ object Usage {
     fun today(ctx: Context, fresh: Boolean = false): Map<String, Long> {
         val now = System.currentTimeMillis()
         if (!fresh && now - cacheAt < 15_000) return cache
-        val result = compute(ctx, Store.startOfDay(), now)
+        val result = compute(ctx, Store.startOfDay(), now, skipPauses = true)
         cache = result
         cacheAt = now
         return result
@@ -49,7 +49,7 @@ object Usage {
     fun invalidate() { cacheAt = 0L }
 
     /** ms au premier plan par nom de paquet entre deux instants. */
-    fun range(ctx: Context, from: Long, to: Long): Map<String, Long> = compute(ctx, from, to)
+    fun range(ctx: Context, from: Long, to: Long): Map<String, Long> = compute(ctx, from, to, skipPauses = false)
 
     /**
      * Temps au premier plan réparti dans les tranches délimitées par bounds (n+1 bornes pour n tranches).
@@ -59,7 +59,7 @@ object Usage {
         val out = LongArray(bounds.size - 1)
         val to = minOf(System.currentTimeMillis(), bounds.last())
         if (to <= bounds.first()) return out
-        intervals(ctx, bounds.first(), to) { p, start, end ->
+        intervals(ctx, bounds.first(), to, skipPauses = false) { p, start, end ->
             if (if (pkg != null) p == pkg else p !in skip) {
                 for (i in out.indices) {
                     val a = maxOf(start, bounds[i]); val b = minOf(end, bounds[i + 1])
@@ -70,9 +70,9 @@ object Usage {
         return out
     }
 
-    private fun compute(ctx: Context, from: Long, to: Long): Map<String, Long> {
+    private fun compute(ctx: Context, from: Long, to: Long, skipPauses: Boolean): Map<String, Long> {
         val total = HashMap<String, Long>()
-        intervals(ctx, from, to) { p, start, end -> total[p] = (total[p] ?: 0L) + (end - start) }
+        intervals(ctx, from, to, skipPauses) { p, start, end -> total[p] = (total[p] ?: 0L) + (end - start) }
         return total
     }
 
@@ -83,9 +83,9 @@ object Usage {
     fun available(ctx: Context) = hasPermission(ctx) || Guard.measuresItself(ctx)
 
     /** Chaque moment passé sur une appli entre from et to, depuis la meilleure source disponible. */
-    private fun intervals(ctx: Context, from: Long, to: Long, add: (String, Long, Long) -> Unit) {
-        // Le temps passé pendant une pause ne compte pour rien : ni limites, ni groupes, ni statistiques.
-        val pauses = Store(ctx).pausePeriods.filter { it[1] > from && it[0] < to }.sortedBy { it[0] }
+    private fun intervals(ctx: Context, from: Long, to: Long, skipPauses: Boolean, add: (String, Long, Long) -> Unit) {
+        // Pendant une pause, le temps reste dans les statistiques mais n'entame ni les limites ni les groupes ([skipPauses]).
+        val pauses = (if (skipPauses) Store(ctx).pausePeriods else emptyList()).filter { it[1] > from && it[0] < to }.sortedBy { it[0] }
         val sink: (String, Long, Long) -> Unit = if (pauses.isEmpty()) add else { p, start, end ->
             var a = start
             for (z in pauses) {
