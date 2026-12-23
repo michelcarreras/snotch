@@ -37,7 +37,9 @@ object Stats {
     }
 
     /** Glisser sur l'écran change de jour : vers la droite on recule, vers la gauche on avance. */
-    fun daySwipe(act: Activity, st: State, onChange: () -> Unit) = HSwipe(act) { d ->
+    fun daySwipe(act: Activity, st: State, onChange: () -> Unit) = HSwipe(act, follow = true, canGo = { d ->
+        !st.week && st.dayOffset + d <= 0 && st.dayOffset + d >= -MAX_BACK
+    }) { d ->
         if (st.week || st.dayOffset + d > 0 || st.dayOffset + d < -MAX_BACK) HSwipe.NO
         else { st.dayOffset += d; onChange(); HSwipe.PART }
     }

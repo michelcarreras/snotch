@@ -391,7 +391,10 @@ class MainActivity : Activity() {
      * et ne passe à l'onglet voisin qu'une fois au bout de la plage (aujourd'hui, ou 6 jours en arrière).
      */
     private val swipe by lazy {
-        HSwipe(this) { d ->
+        HSwipe(this, follow = true, canGo = { d ->
+            val off = stats.dayOffset + d
+            (tab == TAB_TIME && !stats.week && off <= 0 && off >= -Stats.MAX_BACK) || tab + d in tabs.indices
+        }) { d ->
             val off = stats.dayOffset + d
             if (tab == TAB_TIME && !stats.week && off <= 0 && off >= -Stats.MAX_BACK) {
                 stats.dayOffset = off; render(); HSwipe.PART
@@ -403,8 +406,7 @@ class MainActivity : Activity() {
     }
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
-        swipe.feed(ev)
-        return super.dispatchTouchEvent(ev)
+        return swipe.handle(ev) { super@MainActivity.dispatchTouchEvent(it) } || super.dispatchTouchEvent(ev)
     }
 
     private fun timeTab(col: LinearLayout) {
