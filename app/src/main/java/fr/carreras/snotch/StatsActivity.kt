@@ -13,7 +13,8 @@ class StatsActivity : Activity() {
     private lateinit var pkg: String
     private val swipe by lazy { Stats.daySwipe(this, state) { render() } }
 
-    override fun dispatchTouchEvent(ev: MotionEvent): Boolean { swipe.feed(ev); return super.dispatchTouchEvent(ev) }
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean =
+        swipe.handle(ev) { super@StatsActivity.dispatchTouchEvent(it) } || super.dispatchTouchEvent(ev)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
