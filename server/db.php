@@ -45,6 +45,13 @@ try {
     }
 }
 
+// Heures de la plage jour par jour, quand elles diffèrent (« début-fin » de lundi à dimanche).
+try {
+    $db->query('SELECT sched_times FROM sn_groups LIMIT 1');
+} catch (Exception $e) {
+    $db->exec("ALTER TABLE sn_groups ADD COLUMN sched_times VARCHAR(100) NOT NULL DEFAULT ''");
+}
+
 // 1.5 : on ne rejoint plus qu'avec un code d'invitation valable 12 h, et le groupe ne voit plus
 // que le temps total et le nombre de craquages de chacun, jamais le nom d'une appli.
 try {

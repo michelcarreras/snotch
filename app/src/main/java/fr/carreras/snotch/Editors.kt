@@ -1,12 +1,18 @@
 package fr.carreras.snotch
 
 import android.app.Activity
-import android.app.TimePickerDialog
 import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ArrayAdapter
+import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ListPopupWindow
 import android.widget.Switch
+import android.widget.TextView
 
 /** Morceaux d'écran partagés par l'édition d'une règle perso et celle des règles d'un groupe. */
 
@@ -116,36 +122,134 @@ private fun Activity.limitEditor(col: LinearLayout, initial: Int, changed: (Int)
     ).forEach { it.setPadding(0, 0, 0, 0) }
 }
 
-/** Heures de début et de fin d'une plage, et ses jours. */
+/**
+ * Les jours en pastilles, puis une ligne par jour coché avec son heure de début et de fin,
+ * choisies dans une liste déroulante.
+ */
 private fun Activity.scheduleEditor(col: LinearLayout, initial: Schedule, changed: (Schedule) -> Unit) {
-    var s = initial
-    // Phrase qui dit exactement ce qui sera bloqué, surtout quand la plage passe minuit.
-    var summary: android.widget.TextView? = null
-    fun update(n: Schedule) { s = n; changed(n); summary?.text = "Bloqué ${s.describe()}." }
+    val names = listOf("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+    var days = initial.days
+    val hours = initial.hours().toMutableList()
+    fun current() = Schedule.of(initial.on, days, hours)
 
-    val times = col.buttonRow("De ${Store.hhmm(s.start)}" to {}, "À ${Store.hhmm(s.end)}" to {}, top = 8)
-    times[0].setOnClickListener {
-        pickTime(s.start) { update(s.copy(start = it)); times[0].text = "De ${Store.hhmm(it)}" }
-    }
-    times[1].setOnClickListener {
-        pickTime(s.end) { update(s.copy(end = it)); times[1].text = "À ${Store.hhmm(it)}" }
-    }
-    val days = listOf("L", "M", "M", "J", "V", "S", "D")
-    val dayButtons = col.buttonRow(*days.map { it to {} }.toTypedArray(), top = 8)
-    dayButtons.forEachIndexed { i, b ->
-        b.setPadding(0, 0, 0, 0)
-        style(b, s.days and (1 shl i) != 0)
-        b.setOnClickListener {
-            update(s.copy(days = s.days xor (1 shl i)))
-            style(b, s.days and (1 shl i) != 0)
+    val dayRow = row()
+    col.addView(dayRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+    val list = column()
+    col.addView(list, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+    // Phrase qui dit exactement ce qui sera bloqué.
+    val summary = col.text("", 14f, Ui.MUTED, top = 10)
+
+    var render = {}
+    fun update() { changed(current()); render() }
+
+    val dots = names.mapIndexed { i, name ->
+        val dot = TextView(this).apply {
+            text = name.take(1).uppercase()
+            textSize = 15f
+            typeface = Ui.BODY_BOLD
+            gravity = Gravity.CENTER
+            contentDescription = name
+            setOnClickListener { days = days xor (1 shl i); update() }
         }
+        // Chaque pastille au centre d'un septième de la largeur.
+        dayRow.addView(FrameLayout(this).apply { addView(dot, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER)) },
+            LinearLayout.LayoutParams(0, dp(48), 1f))
+        dot
     }
-    summary = col.text("Bloqué ${s.describe()}.", 14f, Ui.MUTED, top = 10)
-    col.text(tv("Si la plage passe minuit, coche le soir où elle commence : vendredi coché bloque du vendredi soir au samedi matin.",
-        "Si la plage passe minuit, cochez le soir où elle commence : vendredi coché bloque du vendredi soir au samedi matin."),
-        13f, Ui.MUTED, top = 4)
+
+    render = {
+        dots.forEachIndexed { i, dot ->
+            val on = days and (1 shl i) != 0
+            dot.isSelected = on
+            dot.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(if (on) Ui.ACCENT else Ui.LINE)
+            }
+            dot.setTextColor(if (on) Color.WHITE else Ui.MUTED)
+        }
+        val checked = (0..6).filter { days and (1 shl it) != 0 }
+        list.removeAllViews()
+        checked.forEachIndexed { n, i ->
+            if (n > 0) list.rule(2)
+            dayLine(list, names[i], hours[i]) { hours[i] = it; update() }
+        }
+        val first = checked.firstOrNull()
+        if (first != null && checked.any { hours[it] != hours[first] }) {
+            list.wideButton("Mêmes horaires que ${names[first]} partout", top = 10) {
+                hours.fill(hours[first])
+                update()
+            }
+        }
+        summary.text = "Bloqué ${current().describe()}."
+    }
+    render()
 }
 
-private fun Activity.pickTime(current: Int, done: (Int) -> Unit) {
-    TimePickerDialog(this, { _, h, m -> done(h * 60 + m) }, current / 60, current % 60, true).show()
+/** « lundi [21:00 ▾] à [07:00 ▾] », avec « le lendemain » quand la plage passe minuit. */
+private fun Activity.dayLine(col: LinearLayout, name: String, value: Pair<Int, Int>, changed: (Pair<Int, Int>) -> Unit) {
+    val (start, end) = value
+    val line = row().apply { setPadding(0, dp(8), 0, 0) }
+    line.addView(TextView(this).apply {
+        text = name; textSize = 16f; typeface = Ui.BODY_BOLD; setTextColor(Ui.INK); isSingleLine = true
+    }, LinearLayout.LayoutParams(0, -2, 1f))
+    line.addView(timeBox("Début, $name", start) { changed(it to end) }, LinearLayout.LayoutParams(dp(96), dp(44)))
+    line.addView(TextView(this).apply {
+        text = "à"; textSize = 15f; setTextColor(Ui.MUTED); gravity = Gravity.CENTER
+    }, LinearLayout.LayoutParams(dp(30), -2))
+    line.addView(timeBox("Fin, $name", end) { changed(start to it) }, LinearLayout.LayoutParams(dp(96), dp(44)))
+    col.addView(line)
+    val note = when {
+        start == end -> "toute la journée"
+        start > end -> "le lendemain"
+        else -> ""
+    }
+    // La ligne reste là même vide, pour que rien ne bouge quand la mention apparaît.
+    col.text(note, 12f, Ui.MUTED, top = 2).gravity = Gravity.END
+}
+
+/** Case d'heure qui ouvre la liste des heures, de quart d'heure en quart d'heure. */
+private fun Activity.timeBox(label: String, value: Int, picked: (Int) -> Unit): TextView {
+    val box = TextView(this)
+    box.text = "${Store.hhmm(value)}  ▾"
+    box.textSize = 16f
+    box.setTextColor(Ui.INK)
+    box.fontFeatureSettings = "tnum"
+    box.gravity = Gravity.CENTER
+    box.contentDescription = "$label : ${Store.hhmm(value)}"
+    box.background = GradientDrawable().apply {
+        setColor(Ui.FIELD); setStroke(dp(1), Ui.LINE); cornerRadius = dp(3).toFloat()
+    }
+    box.setOnClickListener { timeList(box, value, picked) }
+    return box
+}
+
+private fun Activity.timeList(anchor: View, value: Int, picked: (Int) -> Unit) {
+    // Une heure réglée avant, hors des quarts d'heure, reste dans la liste.
+    val times = ((0 until 24 * 60 step 15) + value).distinct().sorted()
+    val popup = ListPopupWindow(this)
+    popup.anchorView = anchor
+    popup.width = dp(120)
+    popup.height = dp(288)
+    popup.isModal = true
+    popup.setBackgroundDrawable(GradientDrawable().apply {
+        setColor(Ui.FIELD); setStroke(dp(1), Ui.INK); cornerRadius = dp(3).toFloat()
+    })
+    popup.setAdapter(object : ArrayAdapter<Int>(this, 0, times) {
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
+            (convertView as? TextView ?: TextView(context).apply {
+                textSize = 16f
+                fontFeatureSettings = "tnum"
+                gravity = Gravity.CENTER
+                minHeight = dp(48)
+            }).apply {
+                val t = times[position]
+                text = Store.hhmm(t)
+                setTextColor(if (t == value) Ui.ACCENT else Ui.INK)
+                typeface = if (t == value) Ui.BODY_BOLD else Ui.BODY
+            }
+    })
+    popup.setOnItemClickListener { _, _, position, _ -> popup.dismiss(); picked(times[position]) }
+    popup.show()
+    // La liste s'ouvre sur l'heure en cours.
+    popup.setSelection((times.indexOf(value) - 2).coerceAtLeast(0))
 }
