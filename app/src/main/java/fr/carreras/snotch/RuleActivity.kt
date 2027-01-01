@@ -148,7 +148,7 @@ class RuleActivity : Activity() {
         col.label("Quand bloquer ?")
         whenEditor(col, r.limitMin, r.schedule, defaultMin = 30) { limit, s ->
             r.limitMin = limit
-            r.schedOn = s.on; r.schedStart = s.start; r.schedEnd = s.end; r.schedDays = s.days
+            r.schedOn = s.on; r.schedStart = s.start; r.schedEnd = s.end; r.schedDays = s.days; r.schedTimes = s.times
         }
         if (r.allPhone || r.apps.size > 1) col.text("Le temps par jour est cumulé sur toutes les applis de la règle.", 14f, Ui.MUTED, top = 12)
 

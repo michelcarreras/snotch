@@ -101,7 +101,17 @@ function rules(array $in): array {
         'sched_start' => $minutes($in['sched_start'] ?? null, 22 * 60),
         'sched_end' => $minutes($in['sched_end'] ?? null, 7 * 60),
         'sched_days' => max(0, min(127, (int)($in['sched_days'] ?? 127))),
+        'sched_times' => isset($in['sched_times']) ? times($in['sched_times']) : null,
     ];
+}
+
+/**
+ * Heures jour par jour, « début-fin » de lundi à dimanche ; vide quand tous les jours ont les mêmes
+ * (sched_start, sched_end) ou si la valeur est mal formée.
+ */
+function times($v): string {
+    $m = '(?:1[0-3]\d\d|14[0-3]\d|[1-9]?\d{1,2})';
+    return is_string($v) && preg_match('/^' . $m . '-' . $m . '(?:,' . $m . '-' . $m . '){6}$/D', $v) ? $v : '';
 }
 
 /**
@@ -145,7 +155,7 @@ function event(PDO $db, array $m, string $text): void {
 }
 
 function status(PDO $db, array $m, string $day): array {
-    $g = $db->prepare('SELECT code, name, limit_min, per_member, sched_on, sched_start, sched_end, sched_days, invite, invite_until
+    $g = $db->prepare('SELECT code, name, limit_min, per_member, sched_on, sched_start, sched_end, sched_days, sched_times, invite, invite_until
         FROM sn_groups WHERE code = ?');
     $g->execute([$m['group_code']]);
     $group = $g->fetch();
@@ -187,10 +197,10 @@ switch ($action) {
         $db->prepare('INSERT INTO sn_fails (who, failed_at) VALUES (?, ?)')->execute([$creator, time()]);
         $code = rid(6);
         $r = rules($in);
-        $db->prepare('INSERT INTO sn_groups (code, name, limit_min, per_member, sched_on, sched_start, sched_end, sched_days, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        $db->prepare('INSERT INTO sn_groups (code, name, limit_min, per_member, sched_on, sched_start, sched_end, sched_days, sched_times, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
            ->execute([$code, clean((string)($in['group_name'] ?? 'Mon groupe'), 60) ?: 'Mon groupe',
-               $r['limit_min'], $r['per_member'] ?? 0, $r['sched_on'], $r['sched_start'], $r['sched_end'], $r['sched_days'], time()]);
+               $r['limit_min'], $r['per_member'] ?? 0, $r['sched_on'], $r['sched_start'], $r['sched_end'], $r['sched_days'], $r['sched_times'] ?? '', time()]);
         $m = addMember($db, $code, $name);
         out(status($db, $m, $day) + ['token' => $m['token']]);
 
@@ -253,11 +263,21 @@ switch ($action) {
             $q->execute([$m['group_code']]);
             $r['per_member'] = (int)$q->fetchColumn();
         }
-        $db->prepare('UPDATE sn_groups SET limit_min = ?, per_member = ?, sched_on = ?, sched_start = ?, sched_end = ?, sched_days = ? WHERE code = ?')
-           ->execute([$r['limit_min'], $r['per_member'], $r['sched_on'], $r['sched_start'], $r['sched_end'], $r['sched_days'], $m['group_code']]);
+        // De même pour les heures par jour : on les garde tant que cette ancienne version n'a pas touché à la plage.
+        if ($r['sched_times'] === null) {
+            $q = $db->prepare('SELECT sched_start, sched_end, sched_days, sched_times FROM sn_groups WHERE code = ?');
+            $q->execute([$m['group_code']]);
+            $old = $q->fetch();
+            $same = $old && (int)$old['sched_start'] === $r['sched_start'] && (int)$old['sched_end'] === $r['sched_end']
+                && (int)$old['sched_days'] === $r['sched_days'];
+            $r['sched_times'] = $same ? (string)$old['sched_times'] : '';
+        }
+        $db->prepare('UPDATE sn_groups SET limit_min = ?, per_member = ?, sched_on = ?, sched_start = ?, sched_end = ?, sched_days = ?, sched_times = ? WHERE code = ?')
+           ->execute([$r['limit_min'], $r['per_member'], $r['sched_on'], $r['sched_start'], $r['sched_end'], $r['sched_days'], $r['sched_times'], $m['group_code']]);
         $parts = [];
         if ($r['limit_min'] >= 0) $parts[] = $r['limit_min'] . ' min par jour' . ($r['per_member'] ? ' pour chacun' : ' en commun');
-        if ($r['sched_on']) $parts[] = 'plage bloquée de ' . hhmm($r['sched_start']) . ' à ' . hhmm($r['sched_end']);
+        if ($r['sched_on']) $parts[] = $r['sched_times'] !== '' ? 'plage bloquée, horaires selon le jour'
+            : 'plage bloquée de ' . hhmm($r['sched_start']) . ' à ' . hhmm($r['sched_end']);
         $text = 'a changé les règles : ' . implode(', ', $parts);
         event($db, $m, $text);
         out(status($db, $m, $day));

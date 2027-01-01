@@ -4,24 +4,41 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
 
-/** Plage horaire : minutes depuis minuit, jours en bits (bit 0 = lundi ... bit 6 = dimanche). */
-data class Schedule(val on: Boolean, val start: Int, val end: Int, val days: Int) {
+/**
+ * Plage horaire : minutes depuis minuit, jours en bits (bit 0 = lundi ... bit 6 = dimanche).
+ * [times] est vide quand tous les jours cochés ont les mêmes heures ([start], [end]). Sinon il donne
+ * celles de chaque jour, « début-fin » de lundi à dimanche ; [start] et [end] gardent alors les heures
+ * les plus fréquentes, pour les versions qui ne connaissent pas les horaires par jour.
+ */
+data class Schedule(val on: Boolean, val start: Int, val end: Int, val days: Int, val times: String = "") {
+
+    /** Début et fin de chaque jour, lundi en premier. */
+    fun hours(): List<Pair<Int, Int>> {
+        val list = times.split(",").mapNotNull { t ->
+            val p = t.split("-").mapNotNull { it.toIntOrNull()?.takeIf { m -> m in 0 until 24 * 60 } }
+            if (p.size == 2) p[0] to p[1] else null
+        }
+        return if (list.size == 7) list else List(7) { start to end }
+    }
 
     fun active(now: Calendar = Calendar.getInstance()): Boolean {
         if (!on) return false
         val minutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
         // Calendar : dimanche = 1 ... samedi = 7  →  lundi = 0 ... dimanche = 6
         val day = (now.get(Calendar.DAY_OF_WEEK) + 5) % 7
-        // Début et fin à la même heure : toute la journée, les jours cochés.
-        if (start == end) return days and (1 shl day) != 0
-        return if (start < end) {
-            minutes in start until end && days and (1 shl day) != 0
-        } else {
-            // plage qui passe minuit : la partie après minuit appartient à la veille
-            val yesterday = (day + 6) % 7
-            (minutes >= start && days and (1 shl day) != 0) ||
-                (minutes < end && days and (1 shl yesterday) != 0)
+        val hours = hours()
+        fun checked(d: Int) = days and (1 shl d) != 0
+        if (checked(day)) {
+            val (from, to) = hours[day]
+            // Début et fin à la même heure : toute la journée.
+            if (from == to) return true
+            if (from < to && minutes in from until to) return true
+            if (from > to && minutes >= from) return true
         }
+        // Plage qui passe minuit : la partie après minuit appartient à la veille.
+        val yesterday = (day + 6) % 7
+        val (from, to) = hours[yesterday]
+        return checked(yesterday) && from > to && minutes < to
     }
 
     /**
@@ -32,6 +49,17 @@ data class Schedule(val on: Boolean, val start: Int, val end: Int, val days: Int
         val names = listOf("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
         val short = listOf("lun", "mar", "mer", "jeu", "ven", "sam", "dim")
         val picked = short.filterIndexed { i, _ -> days and (1 shl i) != 0 }
+        if (times.isNotEmpty()) {
+            val hours = hours()
+            return (0..6).filter { days and (1 shl it) != 0 }.groupBy { hours[it] }.entries.joinToString(" ; ") { (h, d) ->
+                val (from, to) = h
+                d.joinToString(", ") { short[it] } + when {
+                    from == to -> " toute la journée"
+                    from < to -> " de ${Store.hhmm(from)} à ${Store.hhmm(to)}"
+                    else -> " de ${Store.hhmm(from)} au lendemain ${Store.hhmm(to)}"
+                }
+            }.ifEmpty { "aucun jour coché" }
+        }
         if (start == end) return "toute la journée" + when (days) {
             0b1111111 -> ""
             0 -> " (aucun jour coché)"
@@ -64,6 +92,18 @@ data class Schedule(val on: Boolean, val start: Int, val end: Int, val days: Int
             else -> "$night, les soirs : " + picked.joinToString(", ")
         }
     }
+
+    companion object {
+        /** Construit la plage à partir des heures de chaque jour ; [Schedule.times] reste vide si elles sont communes. */
+        fun of(on: Boolean, days: Int, hours: List<Pair<Int, Int>>): Schedule {
+            val checked = hours.filterIndexed { i, _ -> days and (1 shl i) != 0 }.ifEmpty { hours }
+            val common = checked.groupingBy { it }.eachCount().maxByOrNull { it.value }!!.key
+            val times = if (checked.all { it == common }) "" else
+                hours.mapIndexed { i, h -> if (days and (1 shl i) != 0) h else common }
+                    .joinToString(",") { "${it.first}-${it.second}" }
+            return Schedule(on, common.first, common.second, days, times)
+        }
+    }
 }
 
 /**
@@ -82,8 +122,10 @@ class AppRule(
     var schedDays: Int,
     /** Toute la règle vaut pour tout le téléphone (sauf téléphone, SMS et l'indispensable) : [apps] est ignoré. */
     var allPhone: Boolean = false,
+    /** Heures par jour quand elles diffèrent, voir [Schedule.times]. */
+    var schedTimes: String = "",
 ) {
-    val schedule get() = Schedule(schedOn, schedStart, schedEnd, schedDays)
+    val schedule get() = Schedule(schedOn, schedStart, schedEnd, schedDays, schedTimes)
     val hasLimit get() = limitMin >= 0
     /** La règle porte sur au moins une appli. */
     val hasApps get() = allPhone || apps.isNotEmpty()
@@ -92,6 +134,7 @@ class AppRule(
         .put("id", id).put("name", name).put("apps", JSONArray(apps.toList()))
         .put("limit", limitMin).put("sched_on", schedOn).put("sched_start", schedStart)
         .put("sched_end", schedEnd).put("sched_days", schedDays).put("all", allPhone)
+        .put("sched_times", schedTimes)
 
     companion object {
         fun newId() = "r" + System.currentTimeMillis().toString(36) + (0..999).random()
@@ -110,6 +153,7 @@ class AppRule(
                 o.optInt("sched_end", 7 * 60),
                 o.optInt("sched_days", 0b1111111),
                 o.optBoolean("all", false),
+                o.optString("sched_times"),
             )
         }
 
@@ -149,6 +193,7 @@ class GroupRef(
         g?.optInt("sched_start", 22 * 60) ?: (22 * 60),
         g?.optInt("sched_end", 7 * 60) ?: (7 * 60),
         g?.optInt("sched_days", 0b1111111) ?: 0b1111111,
+        g?.optString("sched_times") ?: "",
     )
     /** Code d'invitation en cours, vide s'il n'y en a pas ou s'il a expiré. */
     val invite: String get() = g?.optString("invite") ?: ""

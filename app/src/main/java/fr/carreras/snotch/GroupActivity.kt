@@ -90,7 +90,7 @@ class GroupActivity : Activity() {
         val gName = col.field("Ex. La famille")
 
         val rules = JSONObject().put("limit_min", 120).put("per_member", 0).put("sched_on", 0)
-            .put("sched_start", 22 * 60).put("sched_end", 7 * 60).put("sched_days", 0b1111111)
+            .put("sched_start", 22 * 60).put("sched_end", 7 * 60).put("sched_days", 0b1111111).put("sched_times", "")
         rulesEditor(col, rules)
         col.text("Tout membre pourra changer ces règles ensuite.", 14f, Ui.MUTED, top = 14)
         col.wideButton("Créer", primary = true, top = 24) {
@@ -122,14 +122,14 @@ class GroupActivity : Activity() {
         col.label("Quand bloquer ?")
         col.text("Sur les applis que chaque membre choisit de faire compter.", 14f, Ui.MUTED, top = 6)
         val initial = Schedule(e.optInt("sched_on") != 0, e.optInt("sched_start", 22 * 60),
-            e.optInt("sched_end", 7 * 60), e.optInt("sched_days", 0b1111111))
+            e.optInt("sched_end", 7 * 60), e.optInt("sched_days", 0b1111111), e.optString("sched_times"))
         val share: LinearLayout.() -> Unit = {
             label("Le temps par jour est", 18)
             shareChoice(this, e.optInt("per_member") != 0) { e.put("per_member", if (it) 1 else 0) }
         }
         whenEditor(col, e.optInt("limit_min", 120), initial, defaultMin = 120, underLimit = share) { limit, s ->
             e.put("limit_min", limit).put("sched_on", if (s.on) 1 else 0).put("sched_start", s.start)
-                .put("sched_end", s.end).put("sched_days", s.days)
+                .put("sched_end", s.end).put("sched_days", s.days).put("sched_times", s.times)
         }
     }
 
@@ -212,6 +212,8 @@ class GroupActivity : Activity() {
             toast("Le serveur n'est pas à jour : la limite reste un temps commun pour l'instant.")
         if (sent.optInt("limit_min") < 0 && (got.optJSONObject("group")?.optInt("limit_min") ?: -1) >= 0)
             toast("Le serveur n'est pas à jour : il a gardé une limite par jour.")
+        if (sent.optString("sched_times").isNotEmpty() && got.optJSONObject("group")?.has("sched_times") != true)
+            toast("Le serveur n'est pas à jour : il n'a pas gardé les horaires par jour.")
     }
 
     /** Une limite à partager, ou la même pour chacun. */
@@ -366,7 +368,7 @@ class GroupActivity : Activity() {
         if (busy || blocksNothing(e)) return
         busy = true
         val body = JSONObject().put("action", "rules").put("token", ref.token).put("day", Store.today())
-        for (k in listOf("limit_min", "per_member", "sched_on", "sched_start", "sched_end", "sched_days")) body.put(k, e.opt(k))
+        for (k in listOf("limit_min", "per_member", "sched_on", "sched_start", "sched_end", "sched_days", "sched_times")) body.put(k, e.opt(k) ?: "")
         Group.async(store.serverUrl, body) { r, err ->
             busy = false
             if (r == null) { toast("Échec : $err"); return@async }
